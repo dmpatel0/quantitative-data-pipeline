@@ -1,16 +1,50 @@
 import tomllib
 from pydantic import BaseModel, Field
 from loguru import logger
+from .config import FileStreamConfig
+from .sources import ParquetDataSource
+from .models import BarEvent
+import traceback
+
+_EVENT_MAP = {
+    "BarEvent": BarEvent,
+}
 
 class SessionRunner:
 
     def __init__(self, config: BaseModel):
         self._config = config
+        self._data_source = None
+        self._run_limit = None
 
     def setup(self):
-        pass
+        input_config = self._config.input_config
+        if isinstance(self._config.input_config, FileStreamConfig):
+            self._data_source = ParquetDataSource(input_config.source, _EVENT_MAP[input_config.event_type])
+            
+        self._data_source.open()
 
     def run(self):
-        self.setup()
+        try:
+            self.setup()
+        except Exception as e:
+            logger.error(f"SessionRunner setup failed:\n{traceback.print_exc()}")
+            return 1
 
+        try:
+            while True:
+                event = self._data_source.next()
+                logger.debug(f"[ EVENT ] {event}")
+        except StopIteration:
+            logger.info(f"Parquet data source iteration complete.")
+
+        try:
+            self.cleanup()
+        except Exception as e:
+            logger.error(f"SessionRunner cleanup failed.")
+            return 1
         
+        return 0
+
+    def cleanup(self):
+        self._data_source.close()
