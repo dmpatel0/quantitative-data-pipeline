@@ -1,0 +1,28 @@
+[project]
+name = "quantitative-data-pipeline"
+version = "0.1.0"
+description = "End-to-end event-driven market data pipeline with live/replay parity"
+readme = "README.md"
+authors = [
+    { name = "Dhruv Patel", email = "dpatelm16@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "loguru>=0.8.0",
+    "pydantic>=2.14.3",
+]
+
+[project.scripts]
+trading-session = "quantitative_data_pipeline.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.11.25,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.5",
+    "yfinance>=1.8.0",
+]
+
