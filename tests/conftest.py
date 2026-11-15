@@ -5,7 +5,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from quantitative_data_pipeline.models import BarEvent
+from quantitative_data_pipeline.models import BarEvent, EndOfStream
 from quantitative_data_pipeline.sources.parquet_data_source import ParquetDataSource
 
 # (symbol, time_ns, open, high, low, close, volume)
@@ -24,7 +24,7 @@ def drain(source: ParquetDataSource) -> list:
     while True:
         try:
             events.append(source.next())
-        except StopIteration:
+        except EndOfStream:
             return events
 
 
@@ -53,6 +53,7 @@ def make_source() -> Iterator[Callable[..., ParquetDataSource]]:
     def _make(
         path: Path, event_type: type = BarEvent, *, open_: bool = True, **kwargs
     ) -> ParquetDataSource:
+        kwargs.setdefault("duration_m", 1e9)  # effectively unlimited unless a test sets it
         source = ParquetDataSource(str(path), event_type, **kwargs)
         created.append(source)
         if open_:

@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 from loguru import logger
 from .config import FileStreamConfig
 from .sources import ParquetDataSource
-from .models import BarEvent
+from .models import BarEvent, EndOfStream
 import traceback
 
 _EVENT_MAP = {
@@ -20,7 +20,7 @@ class SessionRunner:
     def setup(self):
         input_config = self._config.input_config
         if isinstance(self._config.input_config, FileStreamConfig):
-            self._data_source = ParquetDataSource(input_config.source, _EVENT_MAP[input_config.event_type])
+            self._data_source = ParquetDataSource(input_config.source, _EVENT_MAP[input_config.event_type], input_config.run_duration_m)
             
         self._data_source.open()
 
@@ -35,8 +35,8 @@ class SessionRunner:
             while True:
                 event = self._data_source.next()
                 logger.debug(f"[ EVENT ] {event}")
-        except StopIteration:
-            logger.info(f"Parquet data source iteration complete.")
+        except EndOfStream as e:
+            logger.info(f"Data source iteration complete: reason={e}")
 
         try:
             self.cleanup()

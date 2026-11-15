@@ -3,7 +3,7 @@ import dataclasses
 import pytest
 from conftest import COLUMNS, drain, make_bar
 
-from quantitative_data_pipeline.models import BarEvent
+from quantitative_data_pipeline.models import BarEvent, EndOfStream
 
 
 def test_emits_bar_events_with_file_values(write_parquet, make_source):
@@ -68,16 +68,34 @@ def test_output_is_independent_of_batch_size(write_parquet, make_source, batch_s
 def test_empty_file_is_immediately_exhausted(write_parquet, make_source):
     source = make_source(write_parquet([]))
 
-    with pytest.raises(StopIteration):
+    with pytest.raises(EndOfStream) as exc_info:
         source.next()
 
+    assert exc_info.value.reason == "file_exhausted"
 
-def test_next_keeps_raising_stop_iteration_once_exhausted(write_parquet, make_source):
+
+def test_next_keeps_raising_end_of_stream_once_exhausted(write_parquet, make_source):
     source = make_source(write_parquet([make_bar()]))
     drain(source)
 
-    with pytest.raises(StopIteration):
+    with pytest.raises(EndOfStream) as exc_info:
         source.next()
+
+    assert exc_info.value.reason == "file_exhausted"
+
+
+def test_stream_ends_when_duration_limit_is_exceeded(write_parquet, make_source):
+    one_minute_ns = 60_000_000_000
+    path = write_parquet([make_bar(time_ns=t * one_minute_ns) for t in range(5)])
+    source = make_source(path, duration_m=2)
+
+    events = []
+    with pytest.raises(EndOfStream) as exc_info:
+        while True:
+            events.append(source.next())
+
+    assert exc_info.value.reason == "duration_limit_exceeded"
+    assert [e.ts // one_minute_ns for e in events] == [0, 1, 2]
 
 
 def test_column_names_are_case_insensitive(write_parquet, make_source):
@@ -217,7 +235,7 @@ def test_event_type_must_be_a_dataclass(write_parquet):
     from quantitative_data_pipeline.sources.parquet_data_source import ParquetDataSource
 
     with pytest.raises(TypeError, match="dataclass"):
-        ParquetDataSource("x.parquet", dict)
+        ParquetDataSource("x.parquet", dict, duration_m=1)
 
 
 def test_event_type_must_define_id_and_ts():
@@ -228,7 +246,7 @@ def test_event_type_must_define_id_and_ts():
         ts: int
 
     with pytest.raises(TypeError, match="id"):
-        ParquetDataSource("x.parquet", NoIdEvent)
+        ParquetDataSource("x.parquet", NoIdEvent, duration_m=1)
 
 
 def test_file_missing_a_field_of_the_event_type_fails_on_open(write_parquet, make_source):

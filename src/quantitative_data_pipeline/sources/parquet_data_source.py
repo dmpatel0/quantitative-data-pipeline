@@ -4,7 +4,7 @@ from collections.abc import Iterator
 import duckdb
 import pyarrow as pa
 
-from ..models import MarketEvent
+from ..models import EndOfStream, MarketEvent
 from .base import DataSource
 
 TIME_COLUMN = "time_ns"
@@ -30,7 +30,7 @@ class ParquetDataSource(DataSource):
     Arrow batches, so the whole file is never held in memory.
     """
 
-    def __init__(self, filename: str, event_type: type[MarketEvent], batch_size: int = 8192):
+    def __init__(self, filename: str, event_type: type[MarketEvent], duration_m: float, batch_size: int = 8192):
         if not (isinstance(event_type, type) and dataclasses.is_dataclass(event_type)):
             raise TypeError(f"event_type must be a dataclass type, got {event_type!r}")
         fields = [f.name for f in dataclasses.fields(event_type)]
@@ -47,7 +47,10 @@ class ParquetDataSource(DataSource):
         self._rows: Iterator[dict] = iter(())
         self._next_id = 0
 
-    def _query(self) -> str:
+        self._start_ts = None
+        self._duration_ns = duration_m * 6e10
+
+    def _query(self, duration_s: float | None = None) -> str:
         # Identifiers come from the dataclass definition and are quoted; the
         # filename is bound as a parameter, never interpolated into the SQL.
         select = ", ".join(
@@ -80,18 +83,28 @@ class ParquetDataSource(DataSource):
         self._rows = iter(())
 
     def next(self) -> MarketEvent:
-        """Return the next event. Raises StopIteration when the file is exhausted."""
+        """Return the next event. Raises EndOfStream when the stream is over."""
         if self._reader is None:
             raise RuntimeError("ParquetDataSource.next() called before open()")
 
         row = next(self._rows, None)
         while row is None:
-            batch = self._read_batch()  # raises StopIteration at end of data
-            self._rows = iter(batch.to_pylist())
-            row = next(self._rows, None)
+            try:
+                batch = self._read_batch()  # raises StopIteration at end of data
+                self._rows = iter(batch.to_pylist())
+                row = next(self._rows, None)
+            except StopIteration:
+                raise EndOfStream("file_exhausted") from None
 
         event = self._event_type(id=self._next_id, **row)
         self._next_id += 1
+
+        if self._start_ts is None:
+            self._start_ts = event.ts
+
+        if self._duration_ns is not None and event.ts > self._start_ts + self._duration_ns:
+            raise EndOfStream("duration_limit_exceeded")
+
         return event
 
     def _read_batch(self) -> pa.RecordBatch:
