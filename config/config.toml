@@ -1,4 +1,5 @@
 [input_config]
-source = ""
-run_duration_m = 0.2
+source = "data/aapl-1d-1m.parquet"
+event_type = "BarEvent"
+run_duration_m = 10
 

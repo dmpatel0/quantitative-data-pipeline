@@ -10,3 +10,4 @@ class BarEvent:
     low: float
     close: float
     volume: float
+
