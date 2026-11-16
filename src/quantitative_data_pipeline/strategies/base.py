@@ -19,4 +19,4 @@ class Target(Enum):
 
 @dataclass(frozen=True, slots=True)
 class StrategyResponse:
-    signals: tuple[str, Target]
+    signals: List[tuple[str, Target]]

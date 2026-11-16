@@ -4,12 +4,8 @@ from loguru import logger
 from .config import FileStreamConfig
 from .sources import ParquetDataSource
 from .portfolio import PortfolioManager
-from .models import BarEvent, EndOfStream
+from .models import BarEvent, EndOfStream, _EVENT_REGISTRY, _FILL_MODEL_REGISTRY
 import traceback
-
-_EVENT_MAP = {
-    "BarEvent": BarEvent,
-}
 
 class SessionRunner:
 
@@ -22,13 +18,13 @@ class SessionRunner:
     def setup(self):
         input_config = self._config.input_config
         if isinstance(self._config.input_config, FileStreamConfig):
-            self._data_source = ParquetDataSource(input_config.source, _EVENT_MAP[input_config.event_type], input_config.run_duration_m)
+            self._data_source = ParquetDataSource(input_config.source, _EVENT_REGISTRY[input_config.event_type], input_config.run_duration_m)
         self._data_source.open()
 
         logger.info(f"Data source set up complete.")
 
         portfolio_config = self._config.portfolio_config
-        self._portfolio_manager = PortfolioManager(portfolio_config)
+        self._portfolio_manager = PortfolioManager(portfolio_config, _FILL_MODEL_REGISTRY[portfolio_config.fill_model])
         self._portfolio_manager.setup()
         logger.info(f"Portfolio manager set up complete.")
 

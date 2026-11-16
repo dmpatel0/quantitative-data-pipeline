@@ -6,6 +6,7 @@ run_duration_m = 50
 [portfolio_config]
 starting_capital = 10000.00
 events_buffer_maxlen = 200
+fill_model = "fixed"
 # capital_allocation
 
 [[portfolio_config.strategies]]
