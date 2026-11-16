@@ -1,8 +1,16 @@
 [input_config]
 source = "data/aapl-1d-1m.parquet"
 event_type = "BarEvent"
-run_duration_m = 10
+run_duration_m = 50
 
 [portfolio_config]
+starting_capital = 10000.00
+events_buffer_maxlen = 200
+# capital_allocation
+
+[[portfolio_config.strategies]]
+id = "sma-mean-reversion"
+tickers = ["AAPL"]
+period = 10
 
 

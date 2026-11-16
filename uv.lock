@@ -886,6 +886,7 @@ source = { editable = "." }
 dependencies = [
     { name = "duckdb" },
     { name = "loguru" },
+    { name = "numpy" },
     { name = "pyarrow" },
     { name = "pydantic" },
 ]
@@ -901,6 +902,7 @@ dev = [
 requires-dist = [
     { name = "duckdb", specifier = ">=2.0.0" },
     { name = "loguru", specifier = ">=0.8.0" },
+    { name = "numpy", specifier = ">=2.5.4" },
     { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pydantic", specifier = ">=2.14.3" },
 ]

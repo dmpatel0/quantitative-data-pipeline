@@ -1,1 +1,1 @@
-from .config import PipelineConfig, FileStreamConfig, LiveStreamConfig
+from .config import PipelineConfig, FileStreamConfig, LiveStreamConfig, PortfolioConfig, SimpleMovingAverageConfig

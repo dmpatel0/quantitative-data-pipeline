@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Literal, Union, List
+from typing import Annotated, Literal, Union, List
 
 EventTypeName = Literal["BarEvent"]
 
@@ -11,13 +11,18 @@ class FileStreamConfig(BaseModel):
     event_type: EventTypeName
     run_duration_m: float = Field(default=1.0, gt=0.0)
 
-class StrategyConfig(BaseModel):
-    id: str
-    ticker: List[str]
+class SimpleMovingAverageConfig(BaseModel):
+    id: Literal["sma-mean-reversion"]
+    tickers: List[str]
+    period: int = Field(default=50, gt=0)
+
+StrategyConfig = Annotated[Union[SimpleMovingAverageConfig], Field(discriminator="id")]
 
 class PortfolioConfig(BaseModel):
     starting_capital: float = Field(default=1000.00, gt=0.0)
     strategies: List[StrategyConfig]
+    events_buffer_maxlen: int = Field(default=200, gt=0, le=500)
 
 class PipelineConfig(BaseModel):
     input_config: Union[FileStreamConfig, LiveStreamConfig]
+    portfolio_config: PortfolioConfig
