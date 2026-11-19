@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
-class Channel(ABC):
 
+class Channel(ABC):
     @abstractmethod
     def send():
         pass

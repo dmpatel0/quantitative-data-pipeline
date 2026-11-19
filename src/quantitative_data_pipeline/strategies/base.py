@@ -4,19 +4,24 @@ from collections import deque
 from dataclasses import dataclass
 from enum import Enum
 
-class Strategy(ABC):
 
-    subscriptions: List[str] 
+class Strategy(ABC):
+    id: int
+    subscriptions: List[str]
     historical_data: dict[str, deque]
 
     @abstractmethod
     def on_event():
         pass
 
+
 class Target(Enum):
     LONG = 1
     FLAT = 0
 
+
 @dataclass(frozen=True, slots=True)
-class StrategyResponse:
-    signals: List[tuple[str, Target]]
+class Signal:
+    strategy_id: int
+    ticker: str
+    target: Target

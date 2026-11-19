@@ -30,13 +30,21 @@ class ParquetDataSource(DataSource):
     Arrow batches, so the whole file is never held in memory.
     """
 
-    def __init__(self, filename: str, event_type: type[MarketEvent], duration_m: float, batch_size: int = 8192):
+    def __init__(
+        self,
+        filename: str,
+        event_type: type[MarketEvent],
+        duration_m: float,
+        batch_size: int = 8192,
+    ):
         if not (isinstance(event_type, type) and dataclasses.is_dataclass(event_type)):
             raise TypeError(f"event_type must be a dataclass type, got {event_type!r}")
         fields = [f.name for f in dataclasses.fields(event_type)]
         missing = {"id", "ts"} - set(fields)
         if missing:
-            raise TypeError(f"{event_type.__name__} must define fields {sorted(missing)}")
+            raise TypeError(
+                f"{event_type.__name__} must define fields {sorted(missing)}"
+            )
 
         self._fn = filename
         self._event_type = event_type
@@ -102,7 +110,10 @@ class ParquetDataSource(DataSource):
         if self._start_ts is None:
             self._start_ts = event.ts
 
-        if self._duration_ns is not None and event.ts > self._start_ts + self._duration_ns:
+        if (
+            self._duration_ns > 0
+            and event.ts > self._start_ts + self._duration_ns
+        ):
             raise EndOfStream("duration_limit_exceeded")
 
         return event

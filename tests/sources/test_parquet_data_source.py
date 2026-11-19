@@ -16,7 +16,9 @@ def test_emits_bar_events_with_file_values(write_parquet, make_source):
     )
 
 
-def test_events_are_ordered_by_timestamp_regardless_of_file_order(write_parquet, make_source):
+def test_events_are_ordered_by_timestamp_regardless_of_file_order(
+    write_parquet, make_source
+):
     path = write_parquet([make_bar(time_ns=t) for t in (3, 1, 2)])
 
     events = drain(make_source(path))
@@ -25,7 +27,9 @@ def test_events_are_ordered_by_timestamp_regardless_of_file_order(write_parquet,
 
 
 def test_symbol_breaks_timestamp_ties_deterministically(write_parquet, make_source):
-    path = write_parquet([make_bar("MSFT", 1), make_bar("AAPL", 1), make_bar("GOOG", 1)])
+    path = write_parquet(
+        [make_bar("MSFT", 1), make_bar("AAPL", 1), make_bar("GOOG", 1)]
+    )
 
     events = drain(make_source(path))
 
@@ -34,7 +38,12 @@ def test_symbol_breaks_timestamp_ties_deterministically(write_parquet, make_sour
 
 def test_multiple_symbols_are_interleaved_in_time_order(write_parquet, make_source):
     path = write_parquet(
-        [make_bar("MSFT", 2), make_bar("AAPL", 2), make_bar("AAPL", 1), make_bar("MSFT", 1)]
+        [
+            make_bar("MSFT", 2),
+            make_bar("AAPL", 2),
+            make_bar("AAPL", 1),
+            make_bar("MSFT", 1),
+        ]
     )
 
     events = drain(make_source(path))
@@ -48,7 +57,9 @@ def test_multiple_symbols_are_interleaved_in_time_order(write_parquet, make_sour
 
 
 def test_ids_are_sequential_across_symbols(write_parquet, make_source):
-    path = write_parquet([make_bar("AAPL", 1), make_bar("MSFT", 1), make_bar("AAPL", 2)])
+    path = write_parquet(
+        [make_bar("AAPL", 1), make_bar("MSFT", 1), make_bar("AAPL", 2)]
+    )
 
     events = drain(make_source(path))
 
@@ -144,7 +155,9 @@ def test_reopen_restarts_replay_and_resets_ids(write_parquet, make_source):
 
 
 def test_replay_is_deterministic_across_instances(write_parquet, make_source):
-    path = write_parquet([make_bar("MSFT", 1), make_bar("AAPL", 1), make_bar("AAPL", 2)])
+    path = write_parquet(
+        [make_bar("MSFT", 1), make_bar("AAPL", 1), make_bar("AAPL", 2)]
+    )
 
     assert drain(make_source(path)) == drain(make_source(path))
 
@@ -228,7 +241,12 @@ def test_event_type_without_symbol_orders_by_time_then_file_position(
 
     events = drain(make_source(path, TickEvent))
 
-    assert [(e.ts, e.price) for e in events] == [(1, 10.0), (1, 11.0), (1, 12.0), (2, 20.0)]
+    assert [(e.ts, e.price) for e in events] == [
+        (1, 10.0),
+        (1, 11.0),
+        (1, 12.0),
+        (2, 20.0),
+    ]
 
 
 def test_event_type_must_be_a_dataclass(write_parquet):
@@ -249,7 +267,9 @@ def test_event_type_must_define_id_and_ts():
         ParquetDataSource("x.parquet", NoIdEvent, duration_m=1)
 
 
-def test_file_missing_a_field_of_the_event_type_fails_on_open(write_parquet, make_source):
+def test_file_missing_a_field_of_the_event_type_fails_on_open(
+    write_parquet, make_source
+):
     path = write_parquet([(1, 1.0)], columns=["time_ns", "bid"])
     source = make_source(path, QuoteEvent, open_=False)
 

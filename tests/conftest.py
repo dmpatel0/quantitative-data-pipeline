@@ -37,7 +37,9 @@ def write_parquet(tmp_path: Path) -> Callable[..., Path]:
         columns: Sequence[str] = COLUMNS,
         name: str = "bars.parquet",
     ) -> Path:
-        table = pa.table({col: [bar[i] for bar in bars] for i, col in enumerate(columns)})
+        table = pa.table(
+            {col: [bar[i] for bar in bars] for i, col in enumerate(columns)}
+        )
         path = tmp_path / name
         pq.write_table(table, path)
         return path
@@ -53,7 +55,9 @@ def make_source() -> Iterator[Callable[..., ParquetDataSource]]:
     def _make(
         path: Path, event_type: type = BarEvent, *, open_: bool = True, **kwargs
     ) -> ParquetDataSource:
-        kwargs.setdefault("duration_m", 1e9)  # effectively unlimited unless a test sets it
+        kwargs.setdefault(
+            "duration_m", 1e9
+        )  # effectively unlimited unless a test sets it
         source = ParquetDataSource(str(path), event_type, **kwargs)
         created.append(source)
         if open_:

@@ -1,1 +1,7 @@
-from .config import PipelineConfig, FileStreamConfig, LiveStreamConfig, PortfolioConfig, SimpleMovingAverageConfig
+from .config import (
+    PipelineConfig,
+    FileStreamConfig,
+    LiveStreamConfig,
+    PortfolioConfig,
+    SimpleMovingAverageConfig,
+)

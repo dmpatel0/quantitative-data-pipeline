@@ -1,4 +1,4 @@
-from .base import Strategy, StrategyResponse
+from .base import Strategy, Signal, Target
 from .sma import SMAMeanReversion
 
 _STRATEGY_REGISTRY = {"sma-mean-reversion": SMAMeanReversion}

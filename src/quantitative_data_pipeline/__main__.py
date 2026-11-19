@@ -1,4 +1,3 @@
-
 from .session import SessionRunner
 from .config import PipelineConfig
 import tomllib
@@ -52,20 +51,26 @@ def init_logging(level: str = "INFO", log_dir: str | Path | None = "logs") -> No
 
     sys.excepthook = _excepthook
 
+
 def process_args():
     parser = argparse.ArgumentParser(description="Run a simulated trading session.")
 
-    parser.add_argument("-c", "--config", required=True, help="The session config file.", type=str)
-    parser.add_argument("-l", "--log-level", help="The log level for the run.", type=str, default="INFO")
+    parser.add_argument(
+        "-c", "--config", required=True, help="The session config file.", type=str
+    )
+    parser.add_argument(
+        "-l", "--log-level", help="The log level for the run.", type=str, default="INFO"
+    )
 
     return parser.parse_args()
+
 
 def main():
 
     args = process_args()
 
     init_logging(level=args.log_level)
-    
+
     logger.info("Loading config from {}", args.config)
 
     with open(args.config, "rb") as conf:
@@ -77,6 +82,7 @@ def main():
     exit_code = runner.run()
 
     logger.info(f"Session finished with exit_code {exit_code}")
+
 
 if __name__ == "__main__":
     main()

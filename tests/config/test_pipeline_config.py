@@ -5,10 +5,33 @@ from quantitative_data_pipeline.config.config import FileStreamConfig, PipelineC
 
 
 def test_file_stream_config_parses_from_dict():
-    config = PipelineConfig.model_validate({"input_config": {"source": "data/bars.parquet", "event_type": "BarEvent"}})
+    config = PipelineConfig.model_validate(
+        {
+            "input_config": {"source": "data/bars.parquet", "event_type": "BarEvent"},
+            "portfolio_config": {
+                "starting_capital": 10000.0,
+                "fill_model": "fixed",
+                "position_sizer": "equal",
+                "capital_allocations": {1: 1.0},
+                "strategies": [
+                    {
+                        "id": 1,
+                        "name": "sma-mean-reversion",
+                        "tickers": ["AAPL"],
+                        "period": 10,
+                    }
+                ],
+            },
+        }
+    )
 
     assert isinstance(config.input_config, FileStreamConfig)
     assert config.input_config.source == "data/bars.parquet"
+    assert config.portfolio_config.starting_capital == 10000.0
+    assert config.portfolio_config.fill_model == "fixed"
+    assert config.portfolio_config.position_sizer == "equal"
+    assert config.portfolio_config.capital_allocations == {1: 1.0}
+    assert config.portfolio_config.strategies[0].period == 10
 
 
 def test_run_duration_defaults_to_one_minute():
