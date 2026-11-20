@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+from typing import Union
+
 
 @dataclass(frozen=True, slots=True)
 class BarEvent:
@@ -10,3 +12,6 @@ class BarEvent:
     low: float
     close: float
     volume: float
+
+
+MarketEvent = Union[BarEvent]
