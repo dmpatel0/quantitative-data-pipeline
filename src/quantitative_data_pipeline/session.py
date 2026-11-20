@@ -72,29 +72,30 @@ class SessionRunner:
     def run(self):
         try:
             self.setup()
-        except Exception as e:
-            logger.error(f"SessionRunner setup failed:\n{traceback.print_exc()}")
+        except Exception:
+            logger.exception("SessionRunner setup failed")
+            self.cleanup()  # release whatever setup managed to open
             return 1
 
+        exit_code = 0
         try:
             while True:
-
                 event = self._data_source.next()
                 logger.debug(f"[ EVENT ] {event}")
-                event_results: dict[str, Any]= self._portfolio_manager.on_event(event)
+                event_results: dict[str, Any] = self._portfolio_manager.on_event(event)
                 self._events_processed += 1
                 self._record_results(event, event_results)
-
         except EndOfStream as e:
             logger.info(f"Data source iteration complete: reason={e}")
+        except Exception:
+            logger.exception("Run aborted by an unexpected error")
+            exit_code = 1
+        finally:
+            # Always runs, so Parquet footers are written even after a crash.
+            if not self.cleanup():
+                exit_code = 1
 
-        try:
-            self.cleanup()
-        except Exception as e:
-            logger.error(f"SessionRunner cleanup failed.")
-            return 1
-
-        return 0
+        return exit_code
 
     def _record_results(self, event, event_results: dict[str, Any]) -> None:
         """Map on_event's return values onto the ResultsWriter table schemas."""
@@ -148,10 +149,26 @@ class SessionRunner:
             
         self._results_writer.record("equity", equity_row)
 
-    def cleanup(self):
+    def cleanup(self) -> bool:
+        """Release everything; each step is isolated so one failure can't skip the rest.
 
-        try:
-            self._portfolio_manager.cleanup()
-            self._data_source.close()
-        finally:
-            self._results_writer.close()  # flush buffers + write parquet footers
+        Safe to call after a partial setup. Returns True if every step succeeded.
+        """
+        ok = True
+        steps = [
+            ("portfolio manager cleanup", self._portfolio_manager, "cleanup"),
+            ("data source close", self._data_source, "close"),
+            ("results writer close", self._results_writer, "close"),  # writes footers
+        ]
+        for label, obj, method in steps:
+            if obj is None:
+                continue
+            try:
+                getattr(obj, method)()
+            except Exception:
+                logger.exception(f"SessionRunner {label} failed")
+                ok = False
+
+        if ok:
+            logger.info("Cleanup complete")
+        return ok

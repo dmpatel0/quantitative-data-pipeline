@@ -43,6 +43,14 @@ class ResultsWriter:
         self._flush_every = flush_every
         self._dir = run_dir
         self.counts = {name: 0 for name in _SCHEMAS}  # rows recorded per table
+        # Open every writer up front so each table always gets a valid file
+        # (schema + footer), even if it never receives a row.
+        try:
+            for name in _SCHEMAS:
+                self._writer(name)
+        except BaseException:
+            self._stack.close()
+            raise
 
     def _writer(self, name):
         if name not in self._writers:
@@ -63,5 +71,8 @@ class ResultsWriter:
             self._buf[name].clear()
 
     def close(self):            # call in a finally block, including forced stop
-        for name in self._buf: self._flush(name)
-        self._stack.close()     # writes the Parquet footers
+        try:
+            for name in self._buf:
+                self._flush(name)
+        finally:
+            self._stack.close()  # always writes the Parquet footers

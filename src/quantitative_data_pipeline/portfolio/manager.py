@@ -68,7 +68,7 @@ class PortfolioManager:
             logger.debug(f"[ FILL MODEL ] Produced {final_order}")
 
             if final_order.side == Side.SELL:
-                total_price = final_order.qty * final_order.price + final_order.fee
+                total_price = final_order.qty * final_order.price - final_order.fee
                 capital_before = self._portfolio.capital
 
                 self._portfolio.assets[event.symbol].qty -= final_order.qty

@@ -42,9 +42,11 @@ class FixedCostFill(FillModel):
         self._slippage_bps = slippage_bps
 
     def fill(self, order: Order, event: MarketEvent, id: int):
+
         price = event.open * (
             1 + (1 if order.side is Side.BUY else -1) * self._slippage_bps * 1e-4
         )
+     
         return Fill(
-            event.ts, id, order.id, order.symbol, order.side, order.qty, price, event.close, self._fee
+            event.ts, id, order.id, order.symbol, order.side, order.qty, price, event.open, self._fee
         )
