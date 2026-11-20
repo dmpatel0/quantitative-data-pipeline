@@ -16,5 +16,5 @@ position_sizer = "equal"
 [[portfolio_config.strategies]]
 id = 1
 name = "sma-mean-reversion"
-tickers = ["AAPL"]
+symbols = ["AAPL"]
 period = 10

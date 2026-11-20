@@ -22,6 +22,7 @@ class Target(Enum):
 
 @dataclass(frozen=True, slots=True)
 class Signal:
+    ts: int
     strategy_id: int
-    ticker: str
+    symbol: str
     target: Target

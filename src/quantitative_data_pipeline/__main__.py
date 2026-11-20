@@ -1,9 +1,14 @@
 from .session import SessionRunner
-from .config import PipelineConfig
+from .config import PipelineConfig, FileStreamConfig
 import tomllib
 import argparse
+import json
+import subprocess
 import sys
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
+import pyarrow.parquet as pq
 from loguru import logger
 
 LOG_FORMAT = (
@@ -18,25 +23,63 @@ FILE_LOG_FORMAT = (
 )
 
 
-def init_logging(level: str = "INFO", log_dir: str | Path | None = "logs") -> None:
-    """Configure loguru: a console sink plus an optional rotating file sink.
+def create_run_dir(log_root: str | Path = "logs") -> tuple[str, str, Path]:
+    """Create logs/<timestamp>_<short id>/ and return (run_id, timestamp, path)."""
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_id = f"{timestamp}_{uuid.uuid4().hex[:8]}"
+    run_dir = Path(log_root) / run_id
+    run_dir.mkdir(parents=True, exist_ok=False)
+    return run_id, timestamp, run_dir
 
-    Pass log_dir=None to disable file logging.
+
+def git_commit_hash() -> str | None:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=Path(__file__).resolve().parent,
+        )
+        return out.stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None  # git missing or not a repository
+
+
+def data_file_info(config: PipelineConfig) -> dict | None:
+    """Path and row count of the input file (None for non-file inputs)."""
+    if not isinstance(config.input_config, FileStreamConfig):
+        return None
+    path = Path(config.input_config.source)
+    try:
+        rows = pq.ParquetFile(path).metadata.num_rows
+    except Exception:
+        rows = None
+    return {"path": str(path.resolve()), "row_count": rows}
+
+
+def write_run_json(run_dir: Path, payload: dict) -> None:
+    with open(run_dir / "run.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, default=str)
+
+
+def init_logging(
+    level: str = "INFO", run_dir: Path | None = None, timestamp: str = ""
+) -> None:
+    """Configure loguru: a console sink plus an optional file sink in run_dir.
+
+    Pass run_dir=None to disable file logging.
     """
     logger.remove()  # drop loguru's default stderr handler so we don't log twice
 
     logger.add(sys.stderr, level=level.upper(), format=LOG_FORMAT, colorize=True)
 
-    if log_dir is not None:
-        log_path = Path(log_dir)
-        log_path.mkdir(parents=True, exist_ok=True)
+    if run_dir is not None:
         logger.add(
-            log_path / "session_{time:YYYYMMDD_HHmmss}.log",
+            run_dir / f"session_{timestamp}.log",
             level="TRACE",  # file keeps full detail even if console is quieter
             format=FILE_LOG_FORMAT,
-            rotation="50 MB",
-            retention=10,
-            compression="zip",
+            encoding="utf-8",
             enqueue=True,  # thread/process-safe, non-blocking writes
             backtrace=True,
             diagnose=False,  # don't dump variable values into log files
@@ -69,8 +112,10 @@ def main():
 
     args = process_args()
 
-    init_logging(level=args.log_level)
+    run_id, timestamp, run_dir = create_run_dir()
+    init_logging(level=args.log_level, run_dir=run_dir, timestamp=timestamp)
 
+    logger.info("Run {} -> {}", run_id, run_dir)
     logger.info("Loading config from {}", args.config)
 
     with open(args.config, "rb") as conf:
@@ -78,10 +123,28 @@ def main():
 
     config = PipelineConfig.model_validate(conf_bin)
 
-    runner = SessionRunner(config)
-    exit_code = runner.run()
+    started_at = datetime.now(timezone.utc)
+    runner = SessionRunner(config, run_dir)
+    exit_code = 1
+    try:
+        exit_code = runner.run()
+    finally:  # write run.json even if the run blew up
+        write_run_json(
+            run_dir,
+            {
+                "run_id": run_id,
+                "started_at": started_at.isoformat(),
+                "finished_at": datetime.now(timezone.utc).isoformat(),
+                "exit_code": exit_code,
+                "git_commit": git_commit_hash(),
+                "data_file": data_file_info(config),
+                "config": config.model_dump(mode="json"),
+                **runner.stats(),
+            },
+        )
 
     logger.info(f"Session finished with exit_code {exit_code}")
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ from ..models import Order
 
 @dataclass(slots=True)
 class Asset:
-    ticker: str
+    symbol: str
     last_price: float
     qty: float = field(default=0)
 
@@ -42,9 +42,9 @@ class Portfolio:
             f"  P/L:      {self.pnl_pct:>+13.2f}%",
             "  Holdings:" + ("" if holdings else " none"),
         ]
-        for a in sorted(holdings, key=lambda a: a.ticker):
+        for a in sorted(holdings, key=lambda a: a.symbol):
             lines.append(
-                f"    {a.ticker:<8} qty={a.qty:<10g} @ {a.last_price:>10,.2f}"
+                f"    {a.symbol:<8} qty={a.qty:<10g} @ {a.last_price:>10,.2f}"
                 f"  value={a.qty * a.last_price:>14,.2f}"
             )
         return "\n".join(lines)

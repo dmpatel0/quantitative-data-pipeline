@@ -19,11 +19,11 @@ class EqualWeightSizer(PositionSizer):
         positions: dict[str, float] = defaultdict(float)
         for signal in signals:
             weight = 1.0 if signal.target is Target.LONG else 0.0
-            positions[signal.ticker] += (
+            positions[signal.symbol] += (
                 weight
                 * self._capital_allocations[signal.strategy_id]
                 * portfolio.equity
-                / portfolio.assets[signal.ticker].last_price
+                / portfolio.assets[signal.symbol].last_price
             )
 
-        return {ticker: int(qty // 1) for ticker, qty in positions.items()}
+        return {symbol: int(qty // 1) for symbol, qty in positions.items()}

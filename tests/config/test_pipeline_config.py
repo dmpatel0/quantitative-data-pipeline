@@ -17,7 +17,7 @@ def test_file_stream_config_parses_from_dict():
                     {
                         "id": 1,
                         "name": "sma-mean-reversion",
-                        "tickers": ["AAPL"],
+                        "symbols": ["AAPL"],
                         "period": 10,
                     }
                 ],
