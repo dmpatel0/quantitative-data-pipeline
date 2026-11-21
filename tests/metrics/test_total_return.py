@@ -17,15 +17,15 @@ def make_equity(values: list[float], datetime_index: bool = False) -> pd.DataFra
 @pytest.mark.parametrize(
     ("values", "expected"),
     [
-        ([100.0, 110.0], 10.0),  # simple gain
-        ([100.0, 50.0], -50.0),  # loss
+        ([100.0, 110.0], 0.10),  # simple gain
+        ([100.0, 50.0], -0.50),  # loss
         ([100.0, 100.0], 0.0),  # flat
-        ([100.0, 200.0, 300.0], 200.0),  # tripled
-        ([100.0, 0.0], -100.0),  # wipeout
-        ([1000.0, 1250.0], 25.0),  # non-100 starting capital
+        ([100.0, 200.0, 300.0], 2.0),  # tripled
+        ([100.0, 0.0], -1.0),  # wipeout
+        ([1000.0, 1250.0], 0.25),  # non-100 starting capital
     ],
 )
-def test_total_return_percent(values, expected, datetime_index):
+def test_total_return_is_a_fraction(values, expected, datetime_index):
     result = total_return(make_equity(values, datetime_index))
     assert result == pytest.approx(expected)
 
@@ -33,7 +33,7 @@ def test_total_return_percent(values, expected, datetime_index):
 def test_total_return_uses_only_first_and_last_points():
     # Large intermediate drawdown and spike must not affect the result.
     result = total_return(make_equity([100.0, 10.0, 500.0, 120.0]))
-    assert result == pytest.approx(20.0)
+    assert result == pytest.approx(0.20)
 
 
 def test_total_return_single_row_is_zero():
@@ -43,7 +43,7 @@ def test_total_return_single_row_is_zero():
 def test_total_return_ignores_other_columns():
     df = make_equity([100.0, 150.0])
     df["cash"] = [1.0, 999.0]
-    assert total_return(df) == pytest.approx(50.0)
+    assert total_return(df) == pytest.approx(0.50)
 
 
 def test_total_return_does_not_mutate_input():
