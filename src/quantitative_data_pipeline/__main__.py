@@ -105,6 +105,12 @@ def process_args():
         "-l", "--log-level", help="The log level for the run.", type=str, default="INFO"
     )
 
+    parser.add_argument(
+        "--no-report",
+        action="store_true",
+        help="Skip writing the report into the run directory.",
+    )
+
     return parser.parse_args()
 
 
@@ -142,6 +148,15 @@ def main():
                 **runner.stats(),
             },
         )
+
+    if not args.no_report:
+        # Never lets a reporting problem (or a missing `reports` extra) change the run's outcome.
+        try:
+            from .reporting import generate_report
+
+            logger.info("Report written to {}", generate_report(run_dir))
+        except Exception:
+            logger.exception("Report generation failed (run results are unaffected)")
 
     logger.info(f"Session finished with exit_code {exit_code}")
     sys.exit(exit_code)

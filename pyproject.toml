@@ -16,6 +16,12 @@ dependencies = [
     "pydantic>=2.14.3",
 ]
 
+[project.optional-dependencies]
+reports = [
+    "dash>=3.0.0",
+    "plotly>=6.0.0",
+]
+
 [project.scripts]
 trading-session = "quantitative_data_pipeline.__main__:main"
 
