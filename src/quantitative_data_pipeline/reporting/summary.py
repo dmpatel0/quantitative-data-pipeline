@@ -73,7 +73,7 @@ def _buy_hold(eq: pd.Series, prices: pd.DataFrame | None) -> pd.Series:
     if prices is None or prices.empty or eq.empty:
         return nan
     close = prices.pivot_table(
-        index="ts", columns="symbol", values="close", aggfunc="last"
+        index="ts", columns="symbol", values="Close", aggfunc="last"
     ).sort_index()
     close = close.reindex(close.index.union(eq.index)).ffill().reindex(eq.index)
     first = close.apply(lambda s: s.loc[s.first_valid_index()] if s.notna().any() else np.nan)

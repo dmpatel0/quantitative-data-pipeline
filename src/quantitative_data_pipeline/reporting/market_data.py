@@ -26,8 +26,9 @@ def _read_parquet(
 ) -> pd.DataFrame:
     # Filename and filters are bound parameters; only the constant column name is quoted in.
     time = _quote(TIME_COLUMN)
+    # Bar columns are capitalized in the data files (Open..Volume); DuckDB keeps that casing.
     sql = (
-        f"SELECT {time} AS ts, symbol, open, high, low, close, volume "
+        f"SELECT {time} AS ts, symbol, Open, High, Low, Close, Volume "
         f"FROM read_parquet(?) WHERE {time} BETWEEN ? AND ?"
     )
     params: list = [str(path), start_ns, end_ns]
@@ -49,7 +50,7 @@ def load_prices(
     end_ns: int,
     override: str | Path | None = None,
 ) -> pd.DataFrame | None:
-    """Bars for `symbols` in [start_ns, end_ns]: ts, symbol, open..volume.
+    """Bars for `symbols` in [start_ns, end_ns]: ts, symbol, Open..Volume.
 
     Tries `override`, then the path recorded in run.json; None if neither works.
     The (symbols, window) signature is the seam a database source will answer.

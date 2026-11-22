@@ -1,20 +1,35 @@
 [input_config]
-source = "data/aapl-1d-1m.parquet"
+source = "data/aapl-nvda-msft-1d-1m.parquet"
 event_type = "BarEvent"
 run_duration_m = 0
 
 [portfolio_config]
-starting_capital = 10000.00
+starting_capital = 100000.00
 events_buffer_maxlen = 200
 fill_model = "fixed"
 position_sizer = "equal"
 
 [portfolio_config.capital_allocations]
 # id = pct_allocated
-1 = 1.0
+1 = 0.2
+2 = 0.3
+3 = 0.5
+
 
 [[portfolio_config.strategies]]
 id = 1
 name = "sma-mean-reversion"
 symbols = ["AAPL"]
+period = 10
+
+[[portfolio_config.strategies]]
+id = 2
+name = "sma-mean-reversion"
+symbols = ["NVDA"]
+period = 10
+
+[[portfolio_config.strategies]]
+id = 3
+name = "sma-mean-reversion"
+symbols = ["MSFT"]
 period = 10
