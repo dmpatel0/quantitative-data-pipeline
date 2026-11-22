@@ -14,6 +14,51 @@ into the run dir, and it must not block the end of a run. The static file covers
 "report in the log dir"; Dash covers interactive exploration. Both use the same
 figure functions, so there is no duplicated chart code.
 
+## Diagram
+
+```mermaid
+flowchart TD
+    subgraph RUN["Pipeline run (__main__.main)"]
+        SR[SessionRunner.run] --> RW[ResultsWriter]
+        RW --> PQ[("logs/&lt;run_id&gt;/<br/>equity · fills · orders · signals .parquet")]
+        SR --> RJ[("run.json<br/>config · data_file · exit_code · git")]
+        RJ --> HOOK{"--no-report?"}
+        HOOK -- no --> GR["generate_report(run_dir)<br/>try/except: never fails the run"]
+    end
+
+    subgraph MD["Market data (optional)"]
+        OV["--market-data override"] --> LP
+        DF["run.json → data_file.path"] --> LP
+        DB["Database (later)"] -.-> LP
+        LP["load_prices(symbols, start_ns, end_ns)"] --> PR{"found?"}
+        PR -- yes --> PRICES[prices DataFrame]
+        PR -- no --> NONE["None → benchmark / price items show n/a"]
+    end
+
+    subgraph PKG["reporting/ package"]
+        RUNS["runs.py<br/>find_latest_run · load_run"] --> ART[RunArtifacts]
+        ART --> SUM["summary.py<br/>compute_metrics (uses metrics/core.py)<br/>bar equity + drawdown"]
+        PRICES --> SUM
+        NONE --> SUM
+        SUM --> FIG["figures.py<br/>Plotly figures (no Dash imports)"]
+    end
+
+    PQ --> RUNS
+    RJ --> RUNS
+    RJ --> DF
+    GR --> RUNS
+
+    FIG --> STATIC[("logs/&lt;run_id&gt;/report/<br/>metrics.json · report.html")]
+    GR --> STATIC
+
+    subgraph APP["On demand: python -m ...reporting serve"]
+        DASH["app.py (Dash, 127.0.0.1:8050)<br/>run dropdown, latest by default"]
+    end
+    DASH -->|selected run| RUNS
+    STATIC -.->|reuse metrics.json| DASH
+    FIG --> DASH
+```
+
 ## Constraints
 
 - `generate_report(run_dir)` is called at the end of `main()`, never blocks,
