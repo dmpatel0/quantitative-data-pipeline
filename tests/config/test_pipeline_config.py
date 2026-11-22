@@ -17,7 +17,7 @@ def test_file_stream_config_parses_from_dict():
                     {
                         "id": 1,
                         "name": "sma-mean-reversion",
-                        "tickers": ["AAPL"],
+                        "symbols": ["AAPL"],
                         "period": 10,
                     }
                 ],
@@ -34,14 +34,19 @@ def test_file_stream_config_parses_from_dict():
     assert config.portfolio_config.strategies[0].period == 10
 
 
-def test_run_duration_defaults_to_one_minute():
-    assert FileStreamConfig(source="x", event_type="BarEvent").run_duration_m == 1.0
+def test_run_duration_defaults_to_no_limit():
+    # 0 means "no duration limit" (see ParquetDataSource).
+    assert FileStreamConfig(source="x", event_type="BarEvent").run_duration_m == 0.0
 
 
-@pytest.mark.parametrize("duration", [0, -1.0])
-def test_run_duration_must_be_positive(duration):
+def test_run_duration_zero_is_allowed():
+    config = FileStreamConfig(source="x", event_type="BarEvent", run_duration_m=0)
+    assert config.run_duration_m == 0.0
+
+
+def test_run_duration_must_not_be_negative():
     with pytest.raises(ValidationError):
-        FileStreamConfig(source="x", event_type="BarEvent", run_duration_m=duration)
+        FileStreamConfig(source="x", event_type="BarEvent", run_duration_m=-1.0)
 
 
 def test_input_config_is_required():

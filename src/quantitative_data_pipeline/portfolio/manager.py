@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from loguru import logger
 from .base import Portfolio, Asset
 from .sizing import PositionSizer
+import itertools
 
 
 class PortfolioManager:
@@ -17,19 +18,24 @@ class PortfolioManager:
 
         self._portfolio: Portfolio = Portfolio(capital=self._config.starting_capital)
 
-        self._subscribed_tickers: set[str] = set()
+        self._subscribed_symbols: set[str] = set()
         self._strategies: List[Strategy] = []
 
         self._market_data: dict[str, deque] = {}
 
-        self._order_id_counter = 0
+        self._order_ids = itertools.count(0)
+        self._fill_ids = itertools.count(0)
+
+    @property
+    def portfolio(self) -> Portfolio:
+        return self._portfolio
 
     def setup(self):
 
         # Create strategy classes #
         for strategy_cfg in self._config.strategies:
-            for ticker in strategy_cfg.tickers:
-                self._subscribed_tickers.add(ticker)
+            for symbol in strategy_cfg.symbols:
+                self._subscribed_symbols.add(symbol)
 
             strategy_cls = _STRATEGY_REGISTRY[strategy_cfg.name]
 
@@ -37,12 +43,12 @@ class PortfolioManager:
 
             logger.info(f"Created {self._strategies[-1]}")
 
-        for ticker in self._subscribed_tickers:
-            self._market_data[ticker] = deque(maxlen=self._config.events_buffer_maxlen)
+        for symbol in self._subscribed_symbols:
+            self._market_data[symbol] = deque(maxlen=self._config.events_buffer_maxlen)
 
         for strategy in self._strategies:
-            for ticker in strategy.subscriptions:
-                strategy.historical_data[ticker] = self._market_data[ticker]
+            for symbol in strategy.subscriptions:
+                strategy.historical_data[symbol] = self._market_data[symbol]
 
         logger.info(f"Successfully")
 
@@ -52,46 +58,44 @@ class PortfolioManager:
             f"capital={self._portfolio.capital:.2f}"
         )
 
-        # Fill previous
-        if event.symbol in self._portfolio.pending_orders:
+        new_fills = []
+        if self._portfolio.pending_orders.get(event.symbol):
             # TODO Only in V1 where you either have 0 or 1 order.
             pending: Order = self._portfolio.pending_orders[event.symbol].pop(0)
             logger.info(f"[ PENDING ORDER ] Filling {pending} against {event.symbol} bar")
 
-            final_order: Fill = self._fill_model.fill(pending, event)
+            final_order: Fill = self._fill_model.fill(pending, event, next(self._fill_ids))
             logger.debug(f"[ FILL MODEL ] Produced {final_order}")
 
             if final_order.side == Side.SELL:
-                if final_order.qty == 0: # Target == FLAT
-                    held_qty = self._portfolio.assets[event.symbol].qty
-                    total_price = held_qty * final_order.price
-                    capital_before = self._portfolio.capital
+                total_price = final_order.qty * final_order.price - final_order.fee
+                capital_before = self._portfolio.capital
 
-                    self._portfolio.assets[event.symbol].qty = 0
-                    self._portfolio.capital += total_price
-                    logger.info(
-                        f"[ SOLD - FLAT ] {event.symbol}: closed {held_qty} @ {final_order.price} "
-                        f"= +{total_price:.2f} | capital {capital_before:.2f} -> {self._portfolio.capital:.2f}"
-                    )
-                else:
-                    total_price = final_order.qty * final_order.price
-                    capital_before = self._portfolio.capital
+                if self._portfolio.assets[event.symbol].qty >= final_order.qty:
 
                     self._portfolio.assets[event.symbol].qty -= final_order.qty
                     self._portfolio.capital += total_price
+
+                    new_fills.append(final_order)
+
                     logger.info(
                         f"[ SOLD ] {event.symbol}: {final_order.qty} @ {final_order.price} "
                         f"= +{total_price:.2f} | capital {capital_before:.2f} -> {self._portfolio.capital:.2f} "
                         f"| position now {self._portfolio.assets[event.symbol].qty}"
                     )
+                else:
+                    logger.warning(f"[ INSUFFICIENT SHARES ] Rejected Fill: {final_order}. Available shares: {self._portfolio.assets[event.symbol].qty}")
             else:
-                total_price = final_order.qty * final_order.price
+                total_price = final_order.qty * final_order.price + final_order.fee
 
                 if self._portfolio.capital >= total_price:
                     capital_before = self._portfolio.capital
 
                     self._portfolio.assets[event.symbol].qty += final_order.qty
                     self._portfolio.capital -= total_price
+
+                    new_fills.append(final_order)
+
                     logger.info(
                         f"[ BOUGHT ] {event.symbol}: {final_order.qty} @ {final_order.price} "
                         f"= -{total_price:.2f} | capital {capital_before:.2f} -> {self._portfolio.capital:.2f} "
@@ -104,11 +108,11 @@ class PortfolioManager:
 
         signals: List[Signal] = []
 
-        # Only process if any strategy is subscribed to this ticker
-        if event.symbol in self._subscribed_tickers:
+        # Only process if any strategy is subscribed to this symbol
+        if event.symbol in self._subscribed_symbols:
             self._market_data[event.symbol].append(event)
             if event.symbol not in self._portfolio.assets:
-                self._portfolio.assets[event.symbol] = Asset(ticker=event.symbol, last_price=event.close, qty=0)
+                self._portfolio.assets[event.symbol] = Asset(symbol=event.symbol, last_price=event.close, qty=0)
                 logger.info(f"[ NEW ASSET ] Tracking {event.symbol} @ {event.close}")
             else:
                 self._portfolio.assets[event.symbol].last_price = event.close
@@ -129,19 +133,30 @@ class PortfolioManager:
 
         positions: dict[str, int] = self._position_sizer.size(self._portfolio, signals)
 
-        logger.debug(f"Received the following sized positions: {positions}")
+        logger.debug(f"Recieved the following sized positions: {positions}")
 
-        for ticker, qty in positions.items():
-            order = Order(
-                id=self._order_id_counter,
-                symbol=ticker,
-                side=Side.BUY if qty > 0 else Side.SELL,
-                qty=qty,
-                created_ts=event.ts,
-            )
-            self._portfolio.pending_orders[ticker].append(order)
-            self._order_id_counter += 1
-            logger.info(f"[ ORDER QUEUED ] {order.side.name} {qty} {ticker} (fills on next bar): {order}")
+        new_orders = []
+        for symbol, target_qty in positions.items():
+            current_qty = self._portfolio.assets[symbol].qty
+            pending_qty = sum(o.qty if o.side == Side.BUY else -o.qty for o in self.portfolio.pending_orders[symbol])
+
+            delta = target_qty - (current_qty + pending_qty)
+
+            if delta != 0:
+                order = Order(
+                    id=next(self._order_ids),
+                    symbol=symbol,
+                    side=Side.BUY if delta > 0 else Side.SELL,
+                    qty=delta if delta > 0 else -delta,
+                    created_ts=event.ts,
+                )
+
+                new_orders.append(order)
+                self._portfolio.pending_orders[symbol].append(order)
+                logger.info(f"[ ORDER QUEUED ] {order.side.name} {delta if delta>0 else -delta} {symbol} (fills on next bar): {order}")
+
+
+        return {"orders": new_orders, "equity": self._portfolio, "fills": new_fills, "signals": signals}
 
 
     def print_results(self):

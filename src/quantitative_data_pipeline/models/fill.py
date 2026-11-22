@@ -12,26 +12,28 @@ class Side(Enum):
 @dataclass(frozen=True, slots=True)
 class Order:
     id: int
+    created_ts: int
     symbol: str
     side: Side
     qty: float
-    created_ts: int
 
 
 @dataclass(frozen=True, slots=True)
 class Fill:
+    ts: int
+    fill_id: int
     order_id: int
     symbol: str
     side: Side
     qty: float
     price: float
+    ref_price: float
     fee: float
-    ts: int
 
 
 class FillModel(ABC):
     @abstractmethod
-    def fill(self, order: Order, event: MarketEvent) -> Fill | None: ...
+    def fill(self, order: Order, event: MarketEvent, id: int) -> Fill | None: ...
 
 
 class FixedCostFill(FillModel):
@@ -39,10 +41,12 @@ class FixedCostFill(FillModel):
         self._fee = fee
         self._slippage_bps = slippage_bps
 
-    def fill(self, order: Order, event: MarketEvent):
+    def fill(self, order: Order, event: MarketEvent, id: int):
+
         price = event.open * (
             1 + (1 if order.side is Side.BUY else -1) * self._slippage_bps * 1e-4
         )
+     
         return Fill(
-            order.id, order.symbol, order.side, order.qty, price, self._fee, event.ts
+            event.ts, id, order.id, order.symbol, order.side, order.qty, price, event.open, self._fee
         )

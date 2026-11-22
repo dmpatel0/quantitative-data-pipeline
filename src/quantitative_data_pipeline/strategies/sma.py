@@ -10,7 +10,7 @@ from loguru import logger
 class SMAMeanReversion(Strategy):
     def __init__(self, config):
         self.id: int = config.id
-        self.subscriptions: List[str] = config.tickers
+        self.subscriptions: List[str] = config.symbols
         self.historical_data: dict[str, deque] = {}
         self.positions: dict[str, float, float] = {}
         self._period: int = config.period
@@ -32,9 +32,9 @@ class SMAMeanReversion(Strategy):
             moving_avg = self._calculate_moving_average(event_data)
 
         return (
-            [Signal(self.id, self.subscriptions[0], Target.LONG)]
+            [Signal(event.ts, self.id, self.subscriptions[0], Target.LONG)]
             if event.close < moving_avg
-            else [Signal(self.id, self.subscriptions[0], Target.FLAT)]
+            else [Signal(event.ts, self.id, self.subscriptions[0], Target.FLAT)]
         )
 
     def __repr__(self):

@@ -17,7 +17,7 @@ class FileStreamConfig(BaseModel):
 class SimpleMovingAverageConfig(BaseModel):
     name: Literal["sma-mean-reversion"]
     id: int
-    tickers: List[str]
+    symbols: List[str]
     period: int = Field(default=50, gt=0)
 
 
