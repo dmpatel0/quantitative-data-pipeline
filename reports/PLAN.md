@@ -5,6 +5,45 @@ Generate a static, interactive report for a backtest run from the Parquet files
 [Observable Framework](https://observablehq.com/framework/). The report is written
 into the same run directory (`logs/<run_id>/report/`).
 
+## v1 scope (build this first)
+
+The rest of this document is the target design. v1 is the smallest slice that
+keeps the same seams, so nothing gets rewritten later.
+
+```
+reports/                                  # Observable project
+├── package.json, observablehq.config.js
+└── src/index.md                          # the only page; no data loaders
+src/quantitative_data_pipeline/reporting/
+├── __init__.py                           # find_latest_run, generate_report
+└── __main__.py                           # --run-dir, --market-data
+```
+
+- **Market data:** one function, no Protocol or DB stub:
+  `load_prices(run_info, symbols, start_ns, end_ns, override=None) -> DataFrame | None`.
+  Tries `override`, then `run.json → data_file.path`; otherwise `None`. Keep the
+  `(symbols, window)` signature: it is the seam the DB version replaces.
+- **Metrics:** a plain `dict` built in `generate_report`, each value wrapped in
+  `_safe(fn)` → `None` on any exception (logged). No registry or status codes;
+  the page shows `n/a` for `null`. Metrics: total return, annualized return,
+  annualized Sharpe, max drawdown, fee total, fill count, and buy-and-hold
+  return if prices loaded. `periods_per_year` comes from median bar spacing.
+- **Build:** no data loaders. Copy `reports/` to a temp dir, write
+  `metrics.json`, `run.json`, `equity.parquet` (per bar, with drawdown) and
+  `fills.parquet` into its `src/data/`, run `npm run build` with the output dir
+  set to `run_dir/report`. The page reads them with `FileAttachment`. The temp
+  copy also avoids the loader-cache problem described below.
+- **Page:** run header (ID, exit code, commit, data source used), KPI row,
+  equity chart (with buy-and-hold if available), drawdown chart, fills table.
+- **Hook:** `try: generate_report(run_dir) except: log` at the end of `main()`,
+  plus `--no-report`.
+- **Tests:** `find_latest_run`, the metrics dict (including a metric that
+  raises), and `load_prices` fallbacks. No Node test.
+
+Deferred to later: the bundle/registry split, `MetricContext`, status codes,
+the config-relative path fallback, row-count check, the DB provider, extra pages,
+downsampling, `--serve`, and the `run-report` script entry.
+
 ## Goals
 
 - One Python call, `generate_report(run_dir)`, usable at the end of `main()` and
