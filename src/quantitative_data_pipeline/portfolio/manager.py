@@ -71,16 +71,20 @@ class PortfolioManager:
                 total_price = final_order.qty * final_order.price - final_order.fee
                 capital_before = self._portfolio.capital
 
-                self._portfolio.assets[event.symbol].qty -= final_order.qty
-                self._portfolio.capital += total_price
+                if self._portfolio.assets[event.symbol].qty >= final_order.qty:
 
-                new_fills.append(final_order)
+                    self._portfolio.assets[event.symbol].qty -= final_order.qty
+                    self._portfolio.capital += total_price
 
-                logger.info(
-                    f"[ SOLD ] {event.symbol}: {final_order.qty} @ {final_order.price} "
-                    f"= +{total_price:.2f} | capital {capital_before:.2f} -> {self._portfolio.capital:.2f} "
-                    f"| position now {self._portfolio.assets[event.symbol].qty}"
-                )
+                    new_fills.append(final_order)
+
+                    logger.info(
+                        f"[ SOLD ] {event.symbol}: {final_order.qty} @ {final_order.price} "
+                        f"= +{total_price:.2f} | capital {capital_before:.2f} -> {self._portfolio.capital:.2f} "
+                        f"| position now {self._portfolio.assets[event.symbol].qty}"
+                    )
+                else:
+                    logger.warning(f"[ INSUFFICIENT SHARES ] Rejected Fill: {final_order}. Available shares: {self._portfolio.assets[event.symbol].qty}")
             else:
                 total_price = final_order.qty * final_order.price + final_order.fee
 
