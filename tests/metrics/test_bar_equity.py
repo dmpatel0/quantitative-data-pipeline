@@ -84,7 +84,15 @@ def test_total_return_starts_from_the_last_row_of_the_first_bar():
 
 def test_sharpe_matches_the_equivalent_one_row_per_bar_frame():
     per_event = make_log(
-        [(1, 100.0), (1, 100.0), (2, 95.0), (2, 110.0), (3, 90.0), (3, 99.0), (4, 108.9)]
+        [
+            (1, 100.0),
+            (1, 100.0),
+            (2, 95.0),
+            (2, 110.0),
+            (3, 90.0),
+            (3, 99.0),
+            (4, 108.9),
+        ]
     )
     per_bar = pd.DataFrame({"equity": [100.0, 110.0, 99.0, 108.9]})
 
@@ -95,7 +103,9 @@ def test_sharpe_matches_the_equivalent_one_row_per_bar_frame():
 
 def test_sharpe_would_differ_without_resampling():
     # guards the point of the change: the stale intermediate rows change the answer
-    per_event = make_log([(1, 100.0), (2, 70.0), (2, 110.0), (3, 60.0), (3, 99.0), (4, 108.9)])
+    per_event = make_log(
+        [(1, 100.0), (2, 70.0), (2, 110.0), (3, 60.0), (3, 99.0), (4, 108.9)]
+    )
     naive = pd.DataFrame({"equity": per_event["equity"]})
 
     assert sharpe_ratio(per_event, 1, DAILY, risk_free_rate=0.0) != pytest.approx(

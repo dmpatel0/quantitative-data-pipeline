@@ -55,10 +55,10 @@ class ParquetDataSource(DataSource):
         self._rows: Iterator[dict] = iter(())
         self._next_id = 0
 
-        self._start_ts = None
+        self._start_ts: int | None = None
         self._duration_ns = duration_m * 6e10
 
-    def _query(self, duration_s: float | None = None) -> str:
+    def _query(self) -> str:
         # Identifiers come from the dataclass definition and are quoted; the
         # filename is bound as a parameter, never interpolated into the SQL.
         select = ", ".join(
@@ -110,10 +110,7 @@ class ParquetDataSource(DataSource):
         if self._start_ts is None:
             self._start_ts = event.ts
 
-        if (
-            self._duration_ns > 0
-            and event.ts > self._start_ts + self._duration_ns
-        ):
+        if self._duration_ns > 0 and event.ts > self._start_ts + self._duration_ns:
             raise EndOfStream("duration_limit_exceeded")
 
         return event

@@ -124,6 +124,7 @@ After `write_run_json(...)`, before `sys.exit`:
 if not args.no_report:
     try:
         from .reporting import generate_report
+
         logger.info("Report written to {}", generate_report(run_dir))
     except Exception:
         logger.exception("Report generation failed (run results are unaffected)")

@@ -15,7 +15,9 @@ MINUTE = 60 * 10**9
 DEFAULT_EQUITY = [1000.0, 1010.0, 990.0, 1005.0, 1050.0]
 
 
-def make_bars(path: Path, closes=(100.0, 101.0, 99.0, 102.0, 105.0), symbol="AAPL") -> Path:
+def make_bars(
+    path: Path, closes=(100.0, 101.0, 99.0, 102.0, 105.0), symbol="AAPL"
+) -> Path:
     table = pa.table(
         {
             "symbol": [symbol] * len(closes),
@@ -54,7 +56,8 @@ def make_run(tmp_path: Path) -> Callable[..., Path]:
         writer = ResultsWriter(run_dir)
         for i, eq in enumerate(equity):
             writer.record(
-                "equity", {"ts": T0 + i * MINUTE, "cash": eq, "positions": 0.0, "equity": eq}
+                "equity",
+                {"ts": T0 + i * MINUTE, "cash": eq, "positions": 0.0, "equity": eq},
             )
         for i in range(fills):
             writer.record(
@@ -79,7 +82,9 @@ def make_run(tmp_path: Path) -> Callable[..., Path]:
                 "finished_at": "2026-11-21T10:01:00+00:00",
                 "exit_code": exit_code,
                 "git_commit": "abcdef0123456789",
-                "data_file": {"path": str(data_file), "row_count": 5} if data_file else None,
+                "data_file": {"path": str(data_file), "row_count": 5}
+                if data_file
+                else None,
                 "config": {
                     "portfolio_config": {"strategies": [{"id": 1, "symbols": ["AAPL"]}]}
                 },

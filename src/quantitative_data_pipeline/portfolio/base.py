@@ -1,6 +1,6 @@
-from dataclasses import dataclass, field
 from collections import defaultdict
-from typing import List
+from dataclasses import dataclass, field
+
 from ..models import Order
 
 
@@ -8,14 +8,16 @@ from ..models import Order
 class Asset:
     symbol: str
     last_price: float
-    qty: float = field(default=0)
+    qty: float = 0
 
 
 @dataclass(repr=False)
 class Portfolio:
     capital: float
     assets: dict[str, Asset] = field(default_factory=dict)
-    pending_orders: dict[str, List[Order]] = field(default_factory=lambda: defaultdict(list))
+    pending_orders: dict[str, list[Order]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
     initial_capital: float = field(init=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -24,7 +26,7 @@ class Portfolio:
     @property
     def equity(self) -> float:
         return self.capital + sum(
-            [asset.qty * asset.last_price for asset in self.assets.values()]
+            asset.qty * asset.last_price for asset in self.assets.values()
         )
 
     @property

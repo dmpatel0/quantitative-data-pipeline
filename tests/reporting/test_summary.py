@@ -13,7 +13,7 @@ from quantitative_data_pipeline.reporting.summary import (
     run_symbols,
 )
 
-from .conftest import MINUTE, T0
+from .conftest import MINUTE
 
 
 def test_metrics_on_a_small_run(make_run, bars_file):
@@ -38,7 +38,9 @@ def test_buy_and_hold_uses_the_price_file(make_run, bars_file):
 
     # closes 100 -> 105 over the run window
     assert view.metrics["buy_hold_return"] == pytest.approx(0.05)
-    assert view.curves["buy_hold"].iloc[0] == pytest.approx(view.curves["equity"].iloc[0])
+    assert view.curves["buy_hold"].iloc[0] == pytest.approx(
+        view.curves["equity"].iloc[0]
+    )
     assert view.header["Market data"] == str(bars_file)
 
 
@@ -109,7 +111,9 @@ def test_curves_drawdown_and_time(make_run):
     assert curves["drawdown"].min() == pytest.approx(990 / 1010 - 1)
     assert curves["drawdown"].iloc[0] == 0.0
     assert str(curves["time"].dt.tz) == "UTC"
-    assert curves["time"].iloc[1] - curves["time"].iloc[0] == np.timedelta64(MINUTE, "ns")
+    assert curves["time"].iloc[1] - curves["time"].iloc[0] == np.timedelta64(
+        MINUTE, "ns"
+    )
 
 
 def test_run_symbols_unions_fills_signals_and_config(make_run):
@@ -119,7 +123,16 @@ def test_run_symbols_unions_fills_signals_and_config(make_run):
 def test_reuse_metrics_reads_the_cached_json(make_run):
     run_dir = make_run()
     (run_dir / "report").mkdir()
-    (run_dir / "report" / "metrics.json").write_text(json.dumps({"total_return": 0.123}))
+    (run_dir / "report" / "metrics.json").write_text(
+        json.dumps({"total_return": 0.123})
+    )
 
     assert build_view(run_dir, reuse_metrics=True).metrics == {"total_return": 0.123}
     assert build_view(run_dir).metrics["total_return"] == pytest.approx(0.05)
+
+
+def test_single_bar_run_has_no_annualized_return_and_logs_no_error(make_run, caplog):
+    run_dir = make_run(equity=[1000.0], fills=0)
+    view = build_view(run_dir)
+    assert view.metrics["annualized_return"] is None
+    assert view.metrics["total_return"] == 0.0

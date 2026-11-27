@@ -1,5 +1,6 @@
-import pandas as pd
 import numpy as np
+import pandas as pd
+
 
 def to_bar_equity(equity_df: pd.DataFrame) -> pd.Series:
     """Collapse the per-event equity log into one equity value per bar timestamp.
@@ -17,30 +18,39 @@ def to_bar_equity(equity_df: pd.DataFrame) -> pd.Series:
 
 
 def total_return(equity_df: pd.DataFrame) -> float:
+    """Total return as a fraction (0.10 == +10%); inf if the starting equity is 0."""
     equity_series = to_bar_equity(equity_df)
 
     if equity_series.iloc[0] == 0:
         return np.inf
 
-    return (
-        (equity_series.iloc[-1] - equity_series.iloc[0]) / equity_series.iloc[0]
-    )
+    return (equity_series.iloc[-1] - equity_series.iloc[0]) / equity_series.iloc[0]
 
-def annualized_return(total_return_pct: float, periods_per_year: int, n: int) -> float:
-    return (1 + total_return_pct)**(periods_per_year/n) - 1
+
+def annualized_return(total_return_frac: float, periods_per_year: int, n: int) -> float:
+    """Compound a total return (a fraction, not a percent) earned over `n` periods."""
+    return (1 + total_return_frac) ** (periods_per_year / n) - 1
+
 
 def benchmark_bah(input_data_df: pd.DataFrame) -> tuple[float, float]:
     raise NotImplementedError
 
-def sharpe_ratio(equity_df: pd.DataFrame, return_period: int, n: int, risk_free_rate: float = 0.0432) -> float:
+
+def sharpe_ratio(
+    equity_df: pd.DataFrame, return_period: int, n: int, risk_free_rate: float = 0.0432
+) -> float:
     equity_series = to_bar_equity(equity_df)
     shifted_equity = equity_series.shift(return_period).dropna()
     periodic_returns = (equity_series / shifted_equity) - 1
 
-    return (np.mean(periodic_returns) - (risk_free_rate / n)) / periodic_returns.std(ddof=1)
+    return (np.mean(periodic_returns) - (risk_free_rate / n)) / periodic_returns.std(
+        ddof=1
+    )
 
-def annualized_sharpe_ratio(sharpe_ratio: float, n: int):
-    return sharpe_ratio * np.sqrt(n)
+
+def annualized_sharpe_ratio(sharpe: float, n: int) -> float:
+    return sharpe * np.sqrt(n)
+
 
 # Total and annualized return. From the equity series.
 # Benchmark comparison. Buy-and-hold on the same symbol and window, so you know whether the strategy beats doing nothing.

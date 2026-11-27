@@ -76,8 +76,12 @@ def _buy_hold(eq: pd.Series, prices: pd.DataFrame | None) -> pd.Series:
         index="ts", columns="symbol", values="Close", aggfunc="last"
     ).sort_index()
     close = close.reindex(close.index.union(eq.index)).ffill().reindex(eq.index)
-    first = close.apply(lambda s: s.loc[s.first_valid_index()] if s.notna().any() else np.nan)
-    growth = (close / first).mean(axis=1)  # mean over symbols, skipping not-yet-listed ones
+    first = close.apply(
+        lambda s: s.loc[s.first_valid_index()] if s.notna().any() else np.nan
+    )
+    growth = (close / first).mean(
+        axis=1
+    )  # mean over symbols, skipping not-yet-listed ones
     return growth * eq.iloc[0]
 
 
@@ -102,9 +106,7 @@ def compute_metrics(art: RunArtifacts, prices: pd.DataFrame | None) -> dict:
     curves = bar_curves(art, prices)
 
     total = _safe("total_return", lambda: total_return(art.equity))
-    fees = (
-        float(art.fills["fee"].sum()) if "fee" in art.fills.columns else 0.0
-    )
+    fees = float(art.fills["fee"].sum()) if "fee" in art.fills.columns else 0.0
 
     def buy_hold_return():
         bh = curves["buy_hold"].dropna()
@@ -114,7 +116,12 @@ def compute_metrics(art: RunArtifacts, prices: pd.DataFrame | None) -> dict:
         "total_return": total,
         "annualized_return": _safe(
             "annualized_return",
-            lambda: None if total is None else annualized_return(total, ppy, len(eq) - 1),
+            # Needs at least two bars (one elapsed period); otherwise n/a, not an error.
+            lambda: (
+                None
+                if total is None or len(eq) < 2
+                else annualized_return(total, ppy, len(eq) - 1)
+            ),
         ),
         "buy_hold_return": _safe("buy_hold_return", buy_hold_return),
         "sharpe_annualized": _safe(
@@ -138,8 +145,10 @@ def run_symbols(art: RunArtifacts) -> list[str]:
     for table in (art.fills, art.signals):
         if "symbol" in table.columns:
             symbols.update(table["symbol"].unique())
-    strategies = (art.run_info.get("config") or {}).get("portfolio_config", {}).get(
-        "strategies", []
+    strategies = (
+        (art.run_info.get("config") or {})
+        .get("portfolio_config", {})
+        .get("strategies", [])
     )
     for strategy in strategies:
         symbols.update(strategy.get("symbols", []))
@@ -150,12 +159,20 @@ def describe_run(art: RunArtifacts, prices: pd.DataFrame | None, override=None) 
     """Ordered label -> text for the report header."""
     info = art.run_info
     code = info.get("exit_code")
-    status = "unknown" if code is None else ("OK" if code == 0 else f"FAILED (exit code {code})")
+    status = (
+        "unknown"
+        if code is None
+        else ("OK" if code == 0 else f"FAILED (exit code {code})")
+    )
     if prices is not None:
         market = prices.attrs.get("source", "loaded")
     else:
         tried = [str(p) for p in candidate_paths(info, override)]
-        market = "unavailable (tried: " + ", ".join(tried) + ")" if tried else "unavailable (no data file recorded)"
+        market = (
+            "unavailable (tried: " + ", ".join(tried) + ")"
+            if tried
+            else "unavailable (no data file recorded)"
+        )
     return {
         "Run": art.run_id,
         "Status": status,
@@ -187,7 +204,11 @@ def build_view(
     eq = bar_equity(art.equity)
     if len(eq):
         prices = load_prices(
-            art.run_info, run_symbols(art), int(eq.index.min()), int(eq.index.max()), market_data
+            art.run_info,
+            run_symbols(art),
+            int(eq.index.min()),
+            int(eq.index.max()),
+            market_data,
         )
 
     metrics = None

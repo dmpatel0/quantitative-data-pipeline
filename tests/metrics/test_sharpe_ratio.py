@@ -48,7 +48,9 @@ def test_known_value_with_zero_risk_free_rate():
 def test_index_type_does_not_matter(datetime_index):
     eq = make_equity(ALTERNATING, datetime_index)
 
-    assert sharpe_ratio(eq, 1, DAILY, risk_free_rate=0.0) == pytest.approx(ALTERNATING_SHARPE)
+    assert sharpe_ratio(eq, 1, DAILY, risk_free_rate=0.0) == pytest.approx(
+        ALTERNATING_SHARPE
+    )
 
 
 @pytest.mark.parametrize("period", [1, 2, 3])
@@ -104,7 +106,9 @@ def test_more_periods_per_year_means_a_smaller_per_period_risk_free_rate():
 def test_default_risk_free_rate_is_applied():
     eq = make_equity(SERIES)
 
-    assert sharpe_ratio(eq, 1, DAILY) == sharpe_ratio(eq, 1, DAILY, risk_free_rate=0.0432)
+    assert sharpe_ratio(eq, 1, DAILY) == sharpe_ratio(
+        eq, 1, DAILY, risk_free_rate=0.0432
+    )
     assert sharpe_ratio(eq, 1, DAILY) < sharpe_ratio(eq, 1, DAILY, risk_free_rate=0.0)
 
 
@@ -130,7 +134,9 @@ def test_ignores_other_columns():
     df = make_equity(ALTERNATING)
     df["cash"] = [5.0, 1.0, 9.0, 2.0]
 
-    assert sharpe_ratio(df, 1, DAILY, risk_free_rate=0.0) == pytest.approx(ALTERNATING_SHARPE)
+    assert sharpe_ratio(df, 1, DAILY, risk_free_rate=0.0) == pytest.approx(
+        ALTERNATING_SHARPE
+    )
 
 
 def test_missing_equity_column_raises():
@@ -156,7 +162,9 @@ def test_annualization_scales_by_sqrt_n(n):
 
 @pytest.mark.parametrize("value", [-2.0, -0.5, 0.0, 0.3, 1.7])
 def test_annualization_is_linear_and_sign_preserving(value):
-    assert annualized_sharpe_ratio(value, DAILY) == pytest.approx(value * np.sqrt(DAILY))
+    assert annualized_sharpe_ratio(value, DAILY) == pytest.approx(
+        value * np.sqrt(DAILY)
+    )
 
 
 def test_annualizing_a_computed_daily_sharpe():

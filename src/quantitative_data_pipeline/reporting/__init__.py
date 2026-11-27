@@ -11,7 +11,7 @@ from loguru import logger
 
 from .runs import find_latest_run, list_runs, load_run
 
-__all__ = ["generate_report", "find_latest_run", "list_runs", "load_run"]
+__all__ = ["find_latest_run", "generate_report", "list_runs", "load_run"]
 
 
 def generate_report(

@@ -26,9 +26,11 @@ def _read_parquet(
 ) -> pd.DataFrame:
     # Filename and filters are bound parameters; only the constant column name is quoted in.
     time = _quote(TIME_COLUMN)
-    # Bar columns are capitalized in the data files (Open..Volume); DuckDB keeps that casing.
+    # Files may use any casing (yfinance: Open..Volume; the replay source accepts lowercase
+    # too); DuckDB matches case-insensitively, so alias to one fixed casing for the report.
     sql = (
-        f"SELECT {time} AS ts, symbol, Open, High, Low, Close, Volume "
+        f"SELECT {time} AS ts, symbol, Open AS Open, High AS High, Low AS Low, "
+        f"Close AS Close, Volume AS Volume "
         f"FROM read_parquet(?) WHERE {time} BETWEEN ? AND ?"
     )
     params: list = [str(path), start_ns, end_ns]
@@ -67,7 +69,9 @@ def load_prices(
             logger.exception("Could not read market data from {}", path)
             continue
         if df.empty:
-            logger.warning("No bars for {} in the run window in {}", list(symbols), path)
+            logger.warning(
+                "No bars for {} in the run window in {}", list(symbols), path
+            )
             continue
         df.attrs["source"] = str(path)
         logger.info("Market data: {} ({} rows)", path, len(df))

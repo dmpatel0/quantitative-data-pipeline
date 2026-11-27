@@ -1,15 +1,17 @@
-from .session import SessionRunner
-from .config import PipelineConfig, FileStreamConfig
-import tomllib
 import argparse
 import json
 import subprocess
 import sys
+import tomllib
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+
 import pyarrow.parquet as pq
 from loguru import logger
+
+from .config import FileStreamConfig, PipelineConfig
+from .session import SessionRunner
 
 LOG_FORMAT = (
     "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
@@ -95,7 +97,7 @@ def init_logging(
     sys.excepthook = _excepthook
 
 
-def process_args():
+def process_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run a simulated trading session.")
 
     parser.add_argument(
@@ -114,8 +116,7 @@ def process_args():
     return parser.parse_args()
 
 
-def main():
-
+def main() -> None:
     args = process_args()
 
     run_id, timestamp, run_dir = create_run_dir()
@@ -129,7 +130,7 @@ def main():
 
     config = PipelineConfig.model_validate(conf_bin)
 
-    started_at = datetime.now(timezone.utc)
+    started_at = datetime.now(UTC)
     runner = SessionRunner(config, run_dir)
     exit_code = 1
     try:
@@ -140,7 +141,7 @@ def main():
             {
                 "run_id": run_id,
                 "started_at": started_at.isoformat(),
-                "finished_at": datetime.now(timezone.utc).isoformat(),
+                "finished_at": datetime.now(UTC).isoformat(),
                 "exit_code": exit_code,
                 "git_commit": git_commit_hash(),
                 "data_file": data_file_info(config),
