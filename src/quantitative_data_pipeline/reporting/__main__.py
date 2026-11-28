@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
         print(path)
         return 0
 
-    from .app import create_app  # needs the `reports` extra
+    from .app import create_app  # imports dash
 
     initial = args.run_dir
     if initial is None and not any(Path(args.logs_root).glob("*/run.json")):

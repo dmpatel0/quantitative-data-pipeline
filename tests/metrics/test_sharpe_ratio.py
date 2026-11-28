@@ -7,10 +7,9 @@ from quantitative_data_pipeline.metrics.core import (
     sharpe_ratio,
 )
 
-# sharpe_ratio(equity_df, return_period, n, risk_free_rate)
-#   return_period: rows between the two equity points of each return
-#   n:             periods per year for that return period (converts the annual
-#                  risk-free rate to a per-period rate)
+# sharpe_ratio(equity_df, n, risk_free_rate)
+#   Returns are always between consecutive bars: the bar grid is the return period.
+#   n: bars per year (converts the annual risk-free rate to a per-bar rate)
 # Uses the SAMPLE standard deviation (ddof=1).
 
 DAILY = 252
@@ -23,10 +22,10 @@ def make_equity(values, datetime_index: bool = False) -> pd.DataFrame:
     return df
 
 
-def expected_sharpe(values, period: int, n: int = DAILY, rf: float = 0.0) -> float:
-    """Independent reference: periodic returns -> (mean - rf/n) / sample std."""
+def expected_sharpe(values, n: int = DAILY, rf: float = 0.0) -> float:
+    """Independent reference: bar returns -> (mean - rf/n) / sample std."""
     v = np.asarray(values, dtype=float)
-    r = v[period:] / v[:-period] - 1
+    r = v[1:] / v[:-1] - 1
     return (r.mean() - rf / n) / r.std(ddof=1)
 
 
@@ -39,7 +38,7 @@ SERIES = [100.0, 101.0, 100.5, 102.0, 103.0, 102.5]
 
 
 def test_known_value_with_zero_risk_free_rate():
-    result = sharpe_ratio(make_equity(ALTERNATING), 1, DAILY, risk_free_rate=0.0)
+    result = sharpe_ratio(make_equity(ALTERNATING), DAILY, risk_free_rate=0.0)
 
     assert result == pytest.approx(ALTERNATING_SHARPE)
 
@@ -48,24 +47,23 @@ def test_known_value_with_zero_risk_free_rate():
 def test_index_type_does_not_matter(datetime_index):
     eq = make_equity(ALTERNATING, datetime_index)
 
-    assert sharpe_ratio(eq, 1, DAILY, risk_free_rate=0.0) == pytest.approx(
+    assert sharpe_ratio(eq, DAILY, risk_free_rate=0.0) == pytest.approx(
         ALTERNATING_SHARPE
     )
 
 
-@pytest.mark.parametrize("period", [1, 2, 3])
-def test_return_period_sets_the_return_horizon(period):
+def test_matches_independent_reference_on_a_longer_series():
     values = [100.0, 102.0, 101.0, 105.0, 104.0, 108.0, 107.0, 111.0]
 
-    result = sharpe_ratio(make_equity(values), period, DAILY, risk_free_rate=0.0)
+    result = sharpe_ratio(make_equity(values), DAILY, risk_free_rate=0.0)
 
-    assert result == pytest.approx(expected_sharpe(values, period))
+    assert result == pytest.approx(expected_sharpe(values))
 
 
 def test_is_invariant_to_starting_capital():
-    small = sharpe_ratio(make_equity(ALTERNATING), 1, DAILY, risk_free_rate=0.0)
+    small = sharpe_ratio(make_equity(ALTERNATING), DAILY, risk_free_rate=0.0)
     large = sharpe_ratio(
-        make_equity([v * 1000 for v in ALTERNATING]), 1, DAILY, risk_free_rate=0.0
+        make_equity([v * 1000 for v in ALTERNATING]), DAILY, risk_free_rate=0.0
     )
 
     assert large == pytest.approx(small)
@@ -74,22 +72,22 @@ def test_is_invariant_to_starting_capital():
 def test_losing_equity_curve_has_negative_sharpe():
     values = [100.0, 98.0, 97.0, 95.0, 94.0, 90.0]
 
-    assert sharpe_ratio(make_equity(values), 1, DAILY, risk_free_rate=0.0) < 0
+    assert sharpe_ratio(make_equity(values), DAILY, risk_free_rate=0.0) < 0
 
 
 def test_annual_risk_free_rate_is_converted_to_the_return_period():
     annual_rf = 0.0252
 
-    result = sharpe_ratio(make_equity(SERIES), 1, DAILY, risk_free_rate=annual_rf)
+    result = sharpe_ratio(make_equity(SERIES), DAILY, risk_free_rate=annual_rf)
 
-    assert result == pytest.approx(expected_sharpe(SERIES, 1, DAILY, rf=annual_rf))
+    assert result == pytest.approx(expected_sharpe(SERIES, DAILY, rf=annual_rf))
 
 
 def test_higher_risk_free_rate_lowers_sharpe():
     eq = make_equity(SERIES)
 
-    low = sharpe_ratio(eq, 1, DAILY, risk_free_rate=0.0)
-    high = sharpe_ratio(eq, 1, DAILY, risk_free_rate=0.05)
+    low = sharpe_ratio(eq, DAILY, risk_free_rate=0.0)
+    high = sharpe_ratio(eq, DAILY, risk_free_rate=0.05)
 
     assert high < low
 
@@ -97,8 +95,8 @@ def test_higher_risk_free_rate_lowers_sharpe():
 def test_more_periods_per_year_means_a_smaller_per_period_risk_free_rate():
     eq = make_equity(SERIES)
 
-    daily = sharpe_ratio(eq, 1, 252, risk_free_rate=0.05)
-    minutely = sharpe_ratio(eq, 1, 252 * 390, risk_free_rate=0.05)
+    daily = sharpe_ratio(eq, 252, risk_free_rate=0.05)
+    minutely = sharpe_ratio(eq, 252 * 390, risk_free_rate=0.05)
 
     assert minutely > daily
 
@@ -106,16 +104,14 @@ def test_more_periods_per_year_means_a_smaller_per_period_risk_free_rate():
 def test_default_risk_free_rate_is_applied():
     eq = make_equity(SERIES)
 
-    assert sharpe_ratio(eq, 1, DAILY) == sharpe_ratio(
-        eq, 1, DAILY, risk_free_rate=0.0432
-    )
-    assert sharpe_ratio(eq, 1, DAILY) < sharpe_ratio(eq, 1, DAILY, risk_free_rate=0.0)
+    assert sharpe_ratio(eq, DAILY) == sharpe_ratio(eq, DAILY, risk_free_rate=0.0432)
+    assert sharpe_ratio(eq, DAILY) < sharpe_ratio(eq, DAILY, risk_free_rate=0.0)
 
 
 def test_uses_sample_standard_deviation():
     # ddof=1 vs ddof=0 differ by sqrt(n / (n - 1)) for n = 3 returns
     population = np.sqrt(3 / 2) * sharpe_ratio(
-        make_equity(ALTERNATING), 1, DAILY, risk_free_rate=0.0
+        make_equity(ALTERNATING), DAILY, risk_free_rate=0.0
     )
 
     assert population == pytest.approx(1 / np.sqrt(8))
@@ -125,7 +121,7 @@ def test_does_not_mutate_input():
     df = make_equity(ALTERNATING)
     before = df.copy()
 
-    sharpe_ratio(df, 1, DAILY, risk_free_rate=0.0)
+    sharpe_ratio(df, DAILY, risk_free_rate=0.0)
 
     pd.testing.assert_frame_equal(df, before)
 
@@ -134,14 +130,14 @@ def test_ignores_other_columns():
     df = make_equity(ALTERNATING)
     df["cash"] = [5.0, 1.0, 9.0, 2.0]
 
-    assert sharpe_ratio(df, 1, DAILY, risk_free_rate=0.0) == pytest.approx(
+    assert sharpe_ratio(df, DAILY, risk_free_rate=0.0) == pytest.approx(
         ALTERNATING_SHARPE
     )
 
 
 def test_missing_equity_column_raises():
     with pytest.raises(KeyError):
-        sharpe_ratio(pd.DataFrame({"cash": [1.0, 2.0, 3.0]}), 1, DAILY)
+        sharpe_ratio(pd.DataFrame({"cash": [1.0, 2.0, 3.0]}), DAILY)
 
 
 @pytest.mark.filterwarnings("ignore:invalid value:RuntimeWarning")
@@ -149,7 +145,7 @@ def test_zero_volatility_is_not_finite():
     # Flat equity: 0 / 0. Documents current behavior (nan, no exception).
     flat = make_equity([100.0, 100.0, 100.0, 100.0])
 
-    assert not np.isfinite(sharpe_ratio(flat, 1, DAILY, risk_free_rate=0.0))
+    assert not np.isfinite(sharpe_ratio(flat, DAILY, risk_free_rate=0.0))
 
 
 # --- annualized_sharpe_ratio ---------------------------------------------------
@@ -168,6 +164,6 @@ def test_annualization_is_linear_and_sign_preserving(value):
 
 
 def test_annualizing_a_computed_daily_sharpe():
-    daily = sharpe_ratio(make_equity(ALTERNATING), 1, DAILY, risk_free_rate=0.0)
+    daily = sharpe_ratio(make_equity(ALTERNATING), DAILY, risk_free_rate=0.0)
 
     assert annualized_sharpe_ratio(daily, DAILY) == pytest.approx(np.sqrt(252 / 12))

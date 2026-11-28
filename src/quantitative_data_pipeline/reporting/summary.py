@@ -127,7 +127,7 @@ def compute_metrics(art: RunArtifacts, prices: pd.DataFrame | None) -> dict:
         "sharpe_annualized": _safe(
             "sharpe_annualized",
             lambda: annualized_sharpe_ratio(
-                sharpe_ratio(art.equity, 1, ppy, RISK_FREE_RATE), ppy
+                sharpe_ratio(art.equity, ppy, RISK_FREE_RATE), ppy
             ),
         ),
         "max_drawdown": _safe("max_drawdown", lambda: curves["drawdown"].min()),
@@ -213,7 +213,9 @@ def build_view(
 
     metrics = None
     cached = art.run_dir / "report" / "metrics.json"
-    if reuse_metrics and cached.is_file():
+    # A cached metrics.json was computed with its own market data; with an explicit
+    # override the benchmark may differ, so recompute.
+    if reuse_metrics and market_data is None and cached.is_file():
         try:
             metrics = json.loads(cached.read_text(encoding="utf-8"))
         except (OSError, ValueError):

@@ -109,41 +109,48 @@ def create_app(
     initial_run: str | Path | None = None,
     market_data: str | Path | None = None,
 ) -> Dash:
-    runs = [str(p) for p in list_runs(logs_root)]
-    if initial_run is not None and str(initial_run) not in runs:
-        runs.insert(0, str(initial_run))  # a run outside logs_root
-    default = (
-        str(initial_run) if initial_run is not None else (runs[0] if runs else None)
-    )
-
     @lru_cache(maxsize=8)
     def load(
         run_dir: str, mtime_ns: int
-    ) -> RunView:  # mtime in the key: reload if run.json changes
+    ) -> RunView:  # mtime in the key: reload if the run's files change
         return build_view(run_dir, market_data, reuse_metrics=True)
 
+    def layout() -> html.Div:
+        # Called on every page load, so runs created after startup show up on refresh.
+        runs = [str(p) for p in list_runs(logs_root)]
+        if initial_run is not None and str(initial_run) not in runs:
+            runs.insert(0, str(initial_run))  # a run outside logs_root
+        default = (
+            str(initial_run) if initial_run is not None else (runs[0] if runs else None)
+        )
+        return html.Div(
+            [
+                html.H1("Run reports"),
+                dcc.Dropdown(
+                    id="run",
+                    options=[{"label": Path(r).name, "value": r} for r in runs],
+                    value=default,
+                    clearable=False,
+                    placeholder="No completed runs found",
+                ),
+                html.Div(id="content", style={"marginTop": "1rem"}),
+            ],
+            style={"maxWidth": "1100px", "margin": "2rem auto", "padding": "0 1rem"},
+        )
+
     app = Dash(__name__, title="Run reports")
-    app.layout = html.Div(
-        [
-            html.H1("Run reports"),
-            dcc.Dropdown(
-                id="run",
-                options=[{"label": Path(r).name, "value": r} for r in runs],
-                value=default,
-                clearable=False,
-                placeholder="No completed runs found",
-            ),
-            html.Div(id="content", style={"marginTop": "1rem"}),
-        ],
-        style={"maxWidth": "1100px", "margin": "2rem auto", "padding": "0 1rem"},
-    )
+    app.layout = layout
 
     @app.callback(Output("content", "children"), Input("run", "value"))
     def render(run_dir):
         if not run_dir:
             return html.P(f"No completed runs found under {logs_root}.")
         try:
-            mtime = (Path(run_dir) / "run.json").stat().st_mtime_ns
+            files = [
+                Path(run_dir) / "run.json",
+                Path(run_dir) / "report" / "metrics.json",
+            ]
+            mtime = max(f.stat().st_mtime_ns for f in files if f.is_file())
             return build_content(load(run_dir, mtime))
         except Exception as exc:
             logger.exception("Could not render {}", run_dir)

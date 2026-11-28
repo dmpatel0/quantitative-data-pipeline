@@ -41,7 +41,7 @@ class SessionRunner:
             "results": {
                 "start_equity": start,
                 "final_equity": final,
-                "total_return_pct": (final - start) / start * 100,
+                "total_return": (final - start) / start,  # fraction, like metrics.json
             },
         }
 
@@ -53,6 +53,7 @@ class SessionRunner:
             raise NotImplementedError(
                 f"Unsupported input config: {type(input_config).__name__}"
             )
+
         self._data_source = ParquetDataSource(
             input_config.source,
             _EVENT_REGISTRY[input_config.event_type],

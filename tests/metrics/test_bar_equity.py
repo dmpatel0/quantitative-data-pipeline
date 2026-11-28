@@ -96,8 +96,8 @@ def test_sharpe_matches_the_equivalent_one_row_per_bar_frame():
     )
     per_bar = pd.DataFrame({"equity": [100.0, 110.0, 99.0, 108.9]})
 
-    assert sharpe_ratio(per_event, 1, DAILY, risk_free_rate=0.0) == pytest.approx(
-        sharpe_ratio(per_bar, 1, DAILY, risk_free_rate=0.0)
+    assert sharpe_ratio(per_event, DAILY, risk_free_rate=0.0) == pytest.approx(
+        sharpe_ratio(per_bar, DAILY, risk_free_rate=0.0)
     )
 
 
@@ -108,6 +108,6 @@ def test_sharpe_would_differ_without_resampling():
     )
     naive = pd.DataFrame({"equity": per_event["equity"]})
 
-    assert sharpe_ratio(per_event, 1, DAILY, risk_free_rate=0.0) != pytest.approx(
-        sharpe_ratio(naive, 1, DAILY, risk_free_rate=0.0)
+    assert sharpe_ratio(per_event, DAILY, risk_free_rate=0.0) != pytest.approx(
+        sharpe_ratio(naive, DAILY, risk_free_rate=0.0)
     )

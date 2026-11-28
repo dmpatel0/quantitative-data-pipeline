@@ -151,7 +151,7 @@ def main() -> None:
         )
 
     if not args.no_report:
-        # Never lets a reporting problem (or a missing `reports` extra) change the run's outcome.
+        # Never lets a reporting problem (or a failed dash/plotly import) change the run's outcome.
         try:
             from .reporting import generate_report
 

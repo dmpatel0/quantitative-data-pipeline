@@ -1,7 +1,7 @@
 """Reports for a finished run: a static HTML + metrics.json in the run dir, or a Dash app.
 
-Importing this package needs only pandas; plotly/dash (the `reports` extra) are
-imported when a report is actually built.
+Importing this package needs only pandas; plotly/dash are imported only
+when a report is actually built.
 """
 
 import json

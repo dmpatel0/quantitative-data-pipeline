@@ -73,12 +73,14 @@ class PortfolioManager:
                 f"[ PENDING ORDER ] Filling {pending} against {event.symbol} bar"
             )
 
-            final_order: Fill = self._fill_model.fill(
+            final_order: Fill | None = self._fill_model.fill(
                 pending, event, next(self._fill_ids)
             )
             logger.debug(f"[ FILL MODEL ] Produced {final_order}")
 
-            if final_order.side == Side.SELL:
+            if final_order is None:
+                logger.warning(f"[ NO FILL ] Fill model declined {pending}")
+            elif final_order.side == Side.SELL:
                 total_price = final_order.qty * final_order.price - final_order.fee
                 capital_before = self._portfolio.capital
 
@@ -140,12 +142,14 @@ class PortfolioManager:
             )
 
             for strategy in self._strategies:
-                response: list[Signal] | None = strategy.on_event(event)
-                if response is None:
-                    continue
+                if event.symbol in strategy.subscriptions:
+                    response: list[Signal] | None = strategy.on_event(event)
 
-                signals.extend(response)
-                logger.info("[ SIGNAL ] {!r} -> {}", strategy, response)
+                    if response is None:
+                        continue
+
+                    signals.extend(response)
+                    logger.info("[ SIGNAL ] {!r} -> {}", strategy, response)
 
         positions: dict[str, int] = self._position_sizer.size(self._portfolio, signals)
 

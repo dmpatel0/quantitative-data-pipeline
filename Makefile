@@ -26,5 +26,5 @@ run:
 	uv run trading-session -c $(config) -l $(log_level) $(args)
 
 serve:
-	uv run --extra reports python -m quantitative_data_pipeline.reporting serve \
+	uv run python -m quantitative_data_pipeline.reporting serve \
 		--logs-root $(logs_root) --host $(host) --port $(port)

@@ -1,4 +1,5 @@
 import dataclasses
+import os
 from collections.abc import Iterator
 
 import duckdb
@@ -46,7 +47,10 @@ class ParquetDataSource(DataSource):
                 f"{event_type.__name__} must define fields {sorted(missing)}"
             )
 
+        if not os.path.isfile(filename):
+            raise FileNotFoundError(f"Parquet file not found: {filename}")
         self._fn = filename
+
         self._event_type = event_type
         self._columns = [f for f in fields if f != "id"]  # fields read from the file
         self._batch_size = batch_size
@@ -80,6 +84,7 @@ class ParquetDataSource(DataSource):
         self._reader = relation.to_arrow_reader(self._batch_size)
         self._rows = iter(())
         self._next_id = 0
+        self._start_ts = None  # the duration limit restarts with the stream
 
     def close(self) -> None:
         if self._reader is not None:

@@ -18,8 +18,14 @@ def to_bar_equity(equity_df: pd.DataFrame) -> pd.Series:
 
 
 def total_return(equity_df: pd.DataFrame) -> float:
-    """Total return as a fraction (0.10 == +10%); inf if the starting equity is 0."""
+    """Total return as a fraction (0.10 == +10%); inf if the starting equity is 0.
+
+    NaN if there is no equity data (e.g. the run failed before any event).
+    """
     equity_series = to_bar_equity(equity_df)
+
+    if equity_series.empty:
+        return np.nan
 
     if equity_series.iloc[0] == 0:
         return np.inf
@@ -37,18 +43,33 @@ def benchmark_bah(input_data_df: pd.DataFrame) -> tuple[float, float]:
 
 
 def sharpe_ratio(
-    equity_df: pd.DataFrame, return_period: int, n: int, risk_free_rate: float = 0.0432
+    equity_df: pd.DataFrame, n: int, risk_free_rate: float = 0.0432
 ) -> float:
-    equity_series = to_bar_equity(equity_df)
-    shifted_equity = equity_series.shift(return_period).dropna()
-    periodic_returns = (equity_series / shifted_equity) - 1
+    """Per-period Sharpe ratio of the bar-to-bar equity returns.
 
-    return (np.mean(periodic_returns) - (risk_free_rate / n)) / periodic_returns.std(
-        ddof=1
-    )
+    Design: the bar grid *is* the return period. Returns are always computed
+    between consecutive bars, so a 5-minute Sharpe comes from a 5-minute
+    backtest (coarser bars are produced upstream by the data aggregator), never
+    from re-sampling a finer one here.
+
+    Args:
+        equity_df: per-event equity log (see `to_bar_equity`).
+        n: bars per year, used to convert the annual `risk_free_rate` to a
+            per-bar rate (`risk_free_rate / n`).
+        risk_free_rate: annual risk-free rate as a fraction (0.0432 == 4.32%).
+
+    Returns:
+        (mean return - risk_free_rate / n) / sample standard deviation (ddof=1),
+        not annualized (see `annualized_sharpe_ratio`). Non-finite when the
+        returns have zero variance or fewer than two returns exist.
+    """
+    periodic_returns = to_bar_equity(equity_df).pct_change().dropna()
+
+    return (periodic_returns.mean() - risk_free_rate / n) / periodic_returns.std(ddof=1)
 
 
 def annualized_sharpe_ratio(sharpe: float, n: int) -> float:
+    """Scale a per-bar Sharpe to a year: multiply by sqrt(bars per year)."""
     return sharpe * np.sqrt(n)
 
 
