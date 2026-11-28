@@ -1157,12 +1157,6 @@ dependencies = [
     { name = "pydantic" },
 ]
 
-[package.optional-dependencies]
-reports = [
-    { name = "dash" },
-    { name = "plotly" },
-]
-
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
@@ -1173,17 +1167,14 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "dash", specifier = ">=4.5.1" },
-    { name = "dash", marker = "extra == 'reports'", specifier = ">=3.0.0" },
     { name = "duckdb", specifier = ">=2.0.0" },
     { name = "loguru", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "pandas", specifier = ">=3.1.1" },
     { name = "plotly", specifier = ">=7.1.0" },
-    { name = "plotly", marker = "extra == 'reports'", specifier = ">=6.0.0" },
     { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pydantic", specifier = ">=2.14.3" },
 ]
-provides-extras = ["reports"]
 
 [package.metadata.requires-dev]
 dev = [

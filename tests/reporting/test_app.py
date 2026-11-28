@@ -33,7 +33,7 @@ def test_create_app_lists_runs_newest_first_and_selects_the_latest(make_run, tmp
 
     app = create_app(tmp_path / "logs")
 
-    dropdown = app.layout["run"]
+    dropdown = app.layout()["run"]
     assert [o["label"] for o in dropdown.options] == [
         "20261121_100000_bbbbbbbb",
         "20261120_090000_aaaaaaaa",
@@ -42,11 +42,11 @@ def test_create_app_lists_runs_newest_first_and_selects_the_latest(make_run, tmp
 
 
 def test_create_app_with_no_runs_and_explicit_run(make_run, tmp_path):
-    assert create_app(tmp_path / "nothing").layout["run"].value is None
+    assert create_app(tmp_path / "nothing").layout()["run"].value is None
 
     explicit = make_run()
     app = create_app(tmp_path / "elsewhere", initial_run=explicit)
-    assert app.layout["run"].value == str(explicit)
+    assert app.layout()["run"].value == str(explicit)
 
 
 def test_callback_renders_selected_run(make_run, tmp_path):

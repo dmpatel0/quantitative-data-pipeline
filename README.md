@@ -7,7 +7,7 @@ Every run writes `logs/<run_id>/report/{report.html,metrics.json}` when it finis
 (skip with `--no-report`). `report.html` is self-contained and opens offline.
 
 ```
-uv sync --extra reports                                   # dash + plotly
+uv sync                                                   # installs everything, incl. dash + plotly
 uv run python -m quantitative_data_pipeline.reporting report            # (re)build the latest run's report
 uv run python -m quantitative_data_pipeline.reporting report --run-dir logs/<run_id> --market-data data/x.parquet
 uv run python -m quantitative_data_pipeline.reporting serve             # Dash app on 127.0.0.1:8050

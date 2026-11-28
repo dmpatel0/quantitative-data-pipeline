@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum
+
 from .events import MarketEvent
 
 
@@ -33,7 +34,7 @@ class Fill:
 
 class FillModel(ABC):
     @abstractmethod
-    def fill(self, order: Order, event: MarketEvent, id: int) -> Fill | None: ...
+    def fill(self, order: Order, event: MarketEvent, fill_id: int) -> Fill | None: ...
 
 
 class FixedCostFill(FillModel):
@@ -41,12 +42,19 @@ class FixedCostFill(FillModel):
         self._fee = fee
         self._slippage_bps = slippage_bps
 
-    def fill(self, order: Order, event: MarketEvent, id: int):
-
+    def fill(self, order: Order, event: MarketEvent, fill_id: int) -> Fill:
         price = event.open * (
             1 + (1 if order.side is Side.BUY else -1) * self._slippage_bps * 1e-4
         )
-     
+
         return Fill(
-            event.ts, id, order.id, order.symbol, order.side, order.qty, price, event.open, self._fee
+            event.ts,
+            fill_id,
+            order.id,
+            order.symbol,
+            order.side,
+            order.qty,
+            price,
+            event.open,
+            self._fee,
         )

@@ -1,41 +1,34 @@
-from .base import Strategy, Signal, Target
-from typing import List
 from collections import deque
-from dataclasses import dataclass
-from ..models import MarketEvent
+
 import numpy as np
 from loguru import logger
 
+from ..config import SimpleMovingAverageConfig
+from ..models import MarketEvent
+from .base import Signal, Strategy, Target
+
 
 class SMAMeanReversion(Strategy):
-    def __init__(self, config):
+    def __init__(self, config: SimpleMovingAverageConfig):
         self.id: int = config.id
-        self.subscriptions: List[str] = config.symbols
+        self.subscriptions: list[str] = config.symbols
         self.historical_data: dict[str, deque] = {}
-        self.positions: dict[str, float, float] = {}
         self._period: int = config.period
 
-    def _calculate_moving_average(self, data):
-        return np.sum(data) / len(data)
+    def _calculate_moving_average(self, data: list[float]) -> float:
+        return float(np.mean(data))
 
-    def on_event(self, event: MarketEvent) -> list[Signal]:
+    def on_event(self, event: MarketEvent) -> list[Signal] | None:
+        history = self.historical_data[self.subscriptions[0]]
+        if len(history) < self._period:
+            logger.warning("{!r} not warmed up. CurLength: {}", self, len(history))
+            return None
 
-        debug_len = len(self.historical_data[self.subscriptions[0]])
-        if len(self.historical_data[self.subscriptions[0]]) < self._period:
-            logger.warning(f"{repr(self)} not warmed up. CurLength: {debug_len}")
-            return
-        else:
-            event_data = [
-                self.historical_data[self.subscriptions[0]][-i - 1].close
-                for i in range(self._period)
-            ]
-            moving_avg = self._calculate_moving_average(event_data)
+        event_data = [history[-i - 1].close for i in range(self._period)]
+        moving_avg = self._calculate_moving_average(event_data)
 
-        return (
-            [Signal(event.ts, self.id, self.subscriptions[0], Target.LONG)]
-            if event.close < moving_avg
-            else [Signal(event.ts, self.id, self.subscriptions[0], Target.FLAT)]
-        )
+        target = Target.LONG if event.close < moving_avg else Target.FLAT
+        return [Signal(event.ts, self.id, self.subscriptions[0], target)]
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self._period} unit SMA Mean Reversion [{self.subscriptions[0]}]"

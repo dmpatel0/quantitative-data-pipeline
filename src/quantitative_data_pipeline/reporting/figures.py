@@ -56,8 +56,14 @@ def _base_layout(fig: go.Figure, title: str, y_title: str) -> go.Figure:
         yaxis_title=y_title,
         template="plotly_white",
         hovermode="x unified",
-        margin=dict(l=60, r=20, t=50, b=40),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        margin={"l": 60, "r": 20, "t": 50, "b": 40},
+        legend={
+            "orientation": "h",
+            "yanchor": "bottom",
+            "y": 1.02,
+            "xanchor": "right",
+            "x": 1,
+        },
     )
     return fig
 
@@ -71,7 +77,7 @@ def equity_figure(curves: pd.DataFrame) -> go.Figure:
                 x=curves["time"],
                 y=curves["buy_hold"],
                 name="Buy & hold",
-                line=dict(dash="dot"),
+                line={"dash": "dot"},
             )
         )
     return _base_layout(fig, "Equity", "Equity ($)")
@@ -85,7 +91,7 @@ def drawdown_figure(curves: pd.DataFrame) -> go.Figure:
             y=curves["drawdown"],
             name="Drawdown",
             fill="tozeroy",
-            line=dict(color="#c0392b"),
+            line={"color": "#c0392b"},
         )
     )
     fig.update_yaxes(tickformat=".1%")
@@ -105,7 +111,9 @@ def fills_table(fills: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def build_html(header: dict, metrics: dict, curves: pd.DataFrame, fills: pd.DataFrame) -> str:
+def build_html(
+    header: dict, metrics: dict, curves: pd.DataFrame, fills: pd.DataFrame
+) -> str:
     """Self-contained report page: plotly.js is embedded once, so it opens offline."""
     esc = html.escape
     head = "".join(
@@ -120,7 +128,11 @@ def build_html(header: dict, metrics: dict, curves: pd.DataFrame, fills: pd.Data
     drawdown = drawdown_figure(curves).to_html(full_html=False, include_plotlyjs=False)
 
     table = fills_table(fills.head(MAX_STATIC_FILL_ROWS))
-    fills_html = table.to_html(index=False, border=0, classes="fills") if len(table) else "<p>No fills.</p>"
+    fills_html = (
+        table.to_html(index=False, border=0, classes="fills")
+        if len(table)
+        else "<p>No fills.</p>"
+    )
     note = (
         f"<p class='note'>Showing the first {MAX_STATIC_FILL_ROWS:,} of {len(fills):,} fills.</p>"
         if len(fills) > MAX_STATIC_FILL_ROWS
@@ -128,7 +140,7 @@ def build_html(header: dict, metrics: dict, curves: pd.DataFrame, fills: pd.Data
     )
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Run report {esc(str(header.get('Run', '')))}</title>
+<title>Run report {esc(str(header.get("Run", "")))}</title>
 <style>
  body {{ font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 1100px; padding: 0 1rem; color: #222; }}
  table.header th {{ text-align: left; padding-right: 1.5rem; color: #555; font-weight: 600; }}

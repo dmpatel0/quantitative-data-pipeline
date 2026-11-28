@@ -1,21 +1,21 @@
 from abc import ABC, abstractmethod
+from collections import defaultdict
+
 from ..strategies import Signal, Target
 from .base import Portfolio
-from collections import defaultdict
-from typing import List
 
 
 class PositionSizer(ABC):
     @abstractmethod
-    def size(self, portfolio: Portfolio, signals: List[Signal]): ...
+    def size(self, portfolio: Portfolio, signals: list[Signal]) -> dict[str, int]:
+        """Target share count per symbol that appears in `signals`."""
 
 
 class EqualWeightSizer(PositionSizer):
     def __init__(self, capital_allocations: dict[int, float]):
         self._capital_allocations: dict[int, float] = capital_allocations
 
-    def size(self, portfolio: Portfolio, signals: List[Signal]) -> dict[str, float]:
-
+    def size(self, portfolio: Portfolio, signals: list[Signal]) -> dict[str, int]:
         positions: dict[str, float] = defaultdict(float)
         for signal in signals:
             weight = 1.0 if signal.target is Target.LONG else 0.0

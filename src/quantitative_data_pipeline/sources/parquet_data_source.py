@@ -1,4 +1,5 @@
 import dataclasses
+import os
 from collections.abc import Iterator
 
 import duckdb
@@ -46,7 +47,10 @@ class ParquetDataSource(DataSource):
                 f"{event_type.__name__} must define fields {sorted(missing)}"
             )
 
+        if not os.path.isfile(filename):
+            raise FileNotFoundError(f"Parquet file not found: {filename}")
         self._fn = filename
+
         self._event_type = event_type
         self._columns = [f for f in fields if f != "id"]  # fields read from the file
         self._batch_size = batch_size
@@ -55,10 +59,10 @@ class ParquetDataSource(DataSource):
         self._rows: Iterator[dict] = iter(())
         self._next_id = 0
 
-        self._start_ts = None
+        self._start_ts: int | None = None
         self._duration_ns = duration_m * 6e10
 
-    def _query(self, duration_s: float | None = None) -> str:
+    def _query(self) -> str:
         # Identifiers come from the dataclass definition and are quoted; the
         # filename is bound as a parameter, never interpolated into the SQL.
         select = ", ".join(
@@ -80,6 +84,7 @@ class ParquetDataSource(DataSource):
         self._reader = relation.to_arrow_reader(self._batch_size)
         self._rows = iter(())
         self._next_id = 0
+        self._start_ts = None  # the duration limit restarts with the stream
 
     def close(self) -> None:
         if self._reader is not None:
@@ -110,10 +115,7 @@ class ParquetDataSource(DataSource):
         if self._start_ts is None:
             self._start_ts = event.ts
 
-        if (
-            self._duration_ns > 0
-            and event.ts > self._start_ts + self._duration_ns
-        ):
+        if self._duration_ns > 0 and event.ts > self._start_ts + self._duration_ns:
             raise EndOfStream("duration_limit_exceeded")
 
         return event

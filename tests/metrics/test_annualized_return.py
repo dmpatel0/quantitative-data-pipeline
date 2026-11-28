@@ -19,7 +19,9 @@ from quantitative_data_pipeline.metrics.core import annualized_return
     ],
 )
 def test_known_values(total, periods_per_year, periods_held, expected):
-    assert annualized_return(total, periods_per_year, periods_held) == pytest.approx(expected)
+    assert annualized_return(total, periods_per_year, periods_held) == pytest.approx(
+        expected
+    )
 
 
 def test_works_for_intraday_periods():

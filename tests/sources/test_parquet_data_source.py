@@ -162,11 +162,9 @@ def test_replay_is_deterministic_across_instances(write_parquet, make_source):
     assert drain(make_source(path)) == drain(make_source(path))
 
 
-def test_missing_file_fails_on_open(tmp_path, make_source):
-    source = make_source(tmp_path / "missing.parquet", open_=False)
-
-    with pytest.raises(Exception, match="missing.parquet"):
-        source.open()
+def test_missing_file_fails_at_construction(tmp_path, make_source):
+    with pytest.raises(FileNotFoundError, match="missing.parquet"):
+        make_source(tmp_path / "missing.parquet", open_=False)
 
 
 def test_missing_required_column_fails_on_open(write_parquet, make_source):

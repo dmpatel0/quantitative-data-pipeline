@@ -1,11 +1,10 @@
 from abc import ABC, abstractmethod
+from typing import Any
 
 
 class Channel(ABC):
     @abstractmethod
-    def send():
-        pass
+    def send(self, message: Any) -> None: ...
 
     @abstractmethod
-    def recv():
-        pass
+    def recv(self) -> Any: ...

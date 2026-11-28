@@ -1,4 +1,7 @@
-from quantitative_data_pipeline.reporting.market_data import candidate_paths, load_prices
+from quantitative_data_pipeline.reporting.market_data import (
+    candidate_paths,
+    load_prices,
+)
 
 from .conftest import MINUTE, T0, make_bars
 
@@ -12,14 +15,22 @@ def test_override_wins_over_the_recorded_path(tmp_path, bars_file):
     df = load_prices(info, ["AAPL"], *FULL, override=other)
 
     assert df.attrs["source"] == str(other)
-    assert df["close"].iloc[0] == 1.0
+    assert df["Close"].iloc[0] == 1.0
 
 
 def test_falls_back_to_the_path_recorded_in_run_json(bars_file):
     df = load_prices({"data_file": {"path": str(bars_file)}}, ["AAPL"], *FULL)
 
     assert df.attrs["source"] == str(bars_file)
-    assert list(df.columns) == ["ts", "symbol", "open", "high", "low", "close", "volume"]
+    assert list(df.columns) == [
+        "ts",
+        "symbol",
+        "Open",
+        "High",
+        "Low",
+        "Close",
+        "Volume",
+    ]
 
 
 def test_a_missing_override_falls_through_to_the_recorded_path(tmp_path, bars_file):
@@ -33,7 +44,12 @@ def test_a_missing_override_falls_through_to_the_recorded_path(tmp_path, bars_fi
 def test_returns_none_when_nothing_is_available(tmp_path):
     assert load_prices({}, ["AAPL"], *FULL) is None
     assert load_prices({"data_file": None}, ["AAPL"], *FULL) is None
-    assert load_prices({"data_file": {"path": str(tmp_path / "gone.parquet")}}, ["AAPL"], *FULL) is None
+    assert (
+        load_prices(
+            {"data_file": {"path": str(tmp_path / "gone.parquet")}}, ["AAPL"], *FULL
+        )
+        is None
+    )
 
 
 def test_filters_by_symbol_and_window(bars_file):

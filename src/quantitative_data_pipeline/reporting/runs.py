@@ -41,7 +41,9 @@ def list_runs(logs_root: str | Path = "logs") -> list[Path]:
 def find_latest_run(logs_root: str | Path = "logs") -> Path:
     runs = list_runs(logs_root)
     if not runs:
-        raise FileNotFoundError(f"No completed runs (with a run.json) under {logs_root}")
+        raise FileNotFoundError(
+            f"No completed runs (with a run.json) under {logs_root}"
+        )
     return runs[0]
 
 

@@ -1,5 +1,6 @@
 import math
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -58,9 +59,9 @@ def test_total_return_missing_equity_column_raises():
         total_return(pd.DataFrame({"cash": [1.0, 2.0]}))
 
 
-def test_total_return_empty_raises():
-    with pytest.raises((IndexError, KeyError)):
-        total_return(pd.DataFrame({"equity": []}))
+def test_total_return_empty_is_nan():
+    # A run that failed before any event leaves no equity rows.
+    assert np.isnan(total_return(pd.DataFrame({"equity": []})))
 
 
 @pytest.mark.filterwarnings("ignore:divide by zero:RuntimeWarning")

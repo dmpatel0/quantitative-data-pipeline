@@ -1,29 +1,26 @@
-import tomllib
 from pathlib import Path
-from pydantic import BaseModel, Field
+from typing import Any
+
 from loguru import logger
-from .config import FileStreamConfig
-from .sources import ParquetDataSource
-from .sources.results_writer import ResultsWriter
-from .portfolio import PortfolioManager, _POSITION_SIZING_REGISTRY
+
+from .config import FileStreamConfig, PipelineConfig
 from .models import (
-    BarEvent,
-    EndOfStream,
     _EVENT_REGISTRY,
     _FILL_MODEL_REGISTRY,
+    EndOfStream,
 )
-import traceback
-from typing import Any
+from .portfolio import _POSITION_SIZING_REGISTRY, PortfolioManager
+from .sources import ParquetDataSource
+from .sources.results_writer import ResultsWriter
 
 
 class SessionRunner:
-    def __init__(self, config: BaseModel, run_dir: Path):
+    def __init__(self, config: PipelineConfig, run_dir: Path):
         self._config = config
         self._run_dir = Path(run_dir)
-        self._data_source = None
-        self._results_writer = None
-        self._portfolio_manager = None
-        self._run_limit = None
+        self._data_source: ParquetDataSource | None = None
+        self._results_writer: ResultsWriter | None = None
+        self._portfolio_manager: PortfolioManager | None = None
         self._events_processed = 0
 
     def stats(self) -> dict:
@@ -44,7 +41,7 @@ class SessionRunner:
             "results": {
                 "start_equity": start,
                 "final_equity": final,
-                "total_return_pct": (final - start) / start * 100,
+                "total_return": (final - start) / start,  # fraction, like metrics.json
             },
         }
 
@@ -52,24 +49,30 @@ class SessionRunner:
         self._results_writer = ResultsWriter(self._run_dir)
 
         input_config = self._config.input_config
-        if isinstance(self._config.input_config, FileStreamConfig):
-            self._data_source = ParquetDataSource(
-                input_config.source,
-                _EVENT_REGISTRY[input_config.event_type],
-                input_config.run_duration_m,
+        if not isinstance(input_config, FileStreamConfig):
+            raise NotImplementedError(
+                f"Unsupported input config: {type(input_config).__name__}"
             )
+
+        self._data_source = ParquetDataSource(
+            input_config.source,
+            _EVENT_REGISTRY[input_config.event_type],
+            input_config.run_duration_m,
+        )
         self._data_source.open()
 
-        logger.info(f"Data source set up complete.")
+        logger.info("Data source set up complete.")
 
         portfolio_config = self._config.portfolio_config
         self._portfolio_manager = PortfolioManager(
-            portfolio_config, _FILL_MODEL_REGISTRY[portfolio_config.fill_model], _POSITION_SIZING_REGISTRY[portfolio_config.position_sizer]
+            portfolio_config,
+            _FILL_MODEL_REGISTRY[portfolio_config.fill_model],
+            _POSITION_SIZING_REGISTRY[portfolio_config.position_sizer],
         )
         self._portfolio_manager.setup()
-        logger.info(f"Portfolio manager set up complete.")
+        logger.info("Portfolio manager set up complete.")
 
-    def run(self):
+    def run(self) -> int:
         try:
             self.setup()
         except Exception:
@@ -81,7 +84,7 @@ class SessionRunner:
         try:
             while True:
                 event = self._data_source.next()
-                logger.debug(f"[ EVENT ] {event}")
+                logger.debug("[ EVENT ] {}", event)
                 event_results: dict[str, Any] = self._portfolio_manager.on_event(event)
                 self._events_processed += 1
                 self._record_results(event, event_results)
@@ -136,7 +139,8 @@ class SessionRunner:
         equity_row = {
             "ts": event.ts,
             "cash": portfolio.capital,
-            "positions": portfolio.equity - portfolio.capital,  # market value of holdings
+            "positions": portfolio.equity
+            - portfolio.capital,  # market value of holdings
             "equity": portfolio.equity,
         }
 
@@ -146,7 +150,7 @@ class SessionRunner:
             self._results_writer.record("fills", row)
         for row in signals_rows:
             self._results_writer.record("signals", row)
-            
+
         self._results_writer.record("equity", equity_row)
 
     def cleanup(self) -> bool:

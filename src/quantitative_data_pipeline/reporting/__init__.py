@@ -1,7 +1,7 @@
 """Reports for a finished run: a static HTML + metrics.json in the run dir, or a Dash app.
 
-Importing this package needs only pandas; plotly/dash (the `reports` extra) are
-imported when a report is actually built.
+Importing this package needs only pandas; plotly/dash are imported only
+when a report is actually built.
 """
 
 import json
@@ -11,7 +11,7 @@ from loguru import logger
 
 from .runs import find_latest_run, list_runs, load_run
 
-__all__ = ["generate_report", "find_latest_run", "list_runs", "load_run"]
+__all__ = ["find_latest_run", "generate_report", "list_runs", "load_run"]
 
 
 def generate_report(

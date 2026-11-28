@@ -12,9 +12,13 @@ def _parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     def common(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--logs-root", default="logs", help="Directory holding the runs.")
+        p.add_argument(
+            "--logs-root", default="logs", help="Directory holding the runs."
+        )
         p.add_argument("--run-dir", help="A specific run (default: the latest).")
-        p.add_argument("--market-data", help="Input bars parquet, if not recorded in run.json.")
+        p.add_argument(
+            "--market-data", help="Input bars parquet, if not recorded in run.json."
+        )
 
     common(sub.add_parser("report", help="Write report/ into a run directory."))
     serve = sub.add_parser("serve", help="Start the Dash app.")
@@ -34,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
         print(path)
         return 0
 
-    from .app import create_app  # needs the `reports` extra
+    from .app import create_app  # imports dash
 
     initial = args.run_dir
     if initial is None and not any(Path(args.logs_root).glob("*/run.json")):
