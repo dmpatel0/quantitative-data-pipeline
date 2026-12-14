@@ -2,17 +2,20 @@
 # requires-python = ">=3.10"
 # dependencies = ["yfinance>=1.8.0", "pandas", "pyarrow"]
 # ///
-"""Download full daily history from Yahoo Finance into the data/ layout.
+"""Download daily (or intraday) history from Yahoo Finance into the data/ layout.
 
 Run from the root of data/ (or pass --out):
 
-    uv run download_daily.py tickers.txt
-    uv run download_daily.py fortune.csv --limit 500
-    uv run download_daily.py tickers.txt --interval 1h
+    uv run data_script.py tickers.txt
+    uv run data_script.py fortune.csv --symbols INTC --period 1y
+    uv run data_script.py tickers.txt --interval 1h
 
-Writes one file per ticker, rewritten on every run:
+Writes one file per interval holding every symbol, sorted by (time_ns, symbol):
 
-    ./<interval>/symbol=AAPL/bars.parquet   (e.g. ./1d/..., ./1h/...)
+    <out>/interval=<interval>/bars.parquet   (e.g. --out data/bars)
+
+Every run rewrites that file with only the symbols fetched in this run, so a
+--symbols/--limit subset or a failed download drops the others from it.
 
 Intervals: 1d, 1h, 30m, 15m, 5m (Yahoo limits intraday history to 60-730 days).
 
@@ -21,7 +24,7 @@ symbol, open, high, low, close, volume. Prices are split/dividend adjusted
 (yfinance auto_adjust), so a re-download can shift old prices after a new dividend.
 
 Ticker input: a text file with one ticker per line (# comments ok), or a CSV with
-a `Ticker` or `Symbol` column.
+a `Ticker` or `Symbol` column. A CSV with an `is_public` column keeps only the true rows.
 """
 
 from __future__ import annotations
@@ -63,14 +66,18 @@ def normalize(ticker: str) -> str:
 
 def read_tickers(path: Path, limit: int | None) -> list[str]:
     if path.suffix.lower() == ".csv":
-        with path.open(newline="") as f:
+        with path.open(newline="", encoding="utf-8-sig") as f:
             rows = list(csv.DictReader(f))
         if not rows:
             sys.exit(f"{path} is empty")
         col = next((c for c in rows[0] if c.strip().lower() in ("ticker", "symbol")), None)
         if col is None:
             sys.exit(f"{path} needs a 'Ticker' or 'Symbol' column, found {list(rows[0])}")
-        raw = [r[col] or "" for r in rows]
+        raw = [
+            r[col] or ""
+            for r in rows
+            if (r.get("is_public") or "true").strip().lower() == "true"
+        ]
     else:
         raw = [line.split("#")[0] for line in path.read_text().splitlines()]
 
@@ -79,12 +86,12 @@ def read_tickers(path: Path, limit: int | None) -> list[str]:
     return list(dict.fromkeys(t for t in map(normalize, raw) if t))
 
 
-def fetch(ticker: str, interval: str, retries: int = 3) -> pd.DataFrame:
+def fetch(ticker: str, interval: str, period: str, retries: int = 3) -> pd.DataFrame:
     last_error: Exception | None = None
     for attempt in range(retries):
         try:
             df = yf.Ticker(ticker).history(
-                period=PERIODS[interval], interval=interval, auto_adjust=True, actions=False
+                period=period, interval=interval, auto_adjust=True, actions=False
             )
             if not df.empty:
                 return df
@@ -124,10 +131,11 @@ def to_table(ticker: str, df: pd.DataFrame, now: pd.Timestamp, interval: str) ->
     return pa.Table.from_pandas(out, schema=SCHEMA, preserve_index=False)
 
 
+# TODO: split into interval=<iv>/year=<yyyy>/ if a file ever nears 1 GB (likely only intraday)
 def write_atomic(table: pa.Table, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".tmp")  # *.tmp never matches a *.parquet glob
-    pq.write_table(table, tmp, compression="zstd")
+    pq.write_table(table, tmp, compression="zstd", row_group_size=500_000)
     os.replace(tmp, dest)
 
 
@@ -136,32 +144,42 @@ def main() -> int:
     p.add_argument("tickers", type=Path, help="text file (one per line) or CSV with Ticker/Symbol column")
     p.add_argument("--out", type=Path, default=Path("."), help="data root (default: current dir)")
     p.add_argument("--limit", type=int, help="use only the first N rows of the tickers file")
-    p.add_argument("--skip-existing", action="store_true", help="don't re-download tickers that already have a file")
+    p.add_argument("--symbols", nargs="+", help="fetch only these symbols from the tickers file")
+    p.add_argument("--period", help="history window, e.g. 1y (default: the longest for the interval)")
     p.add_argument("--delay", type=float, default=0.3, help="seconds between requests (default 0.3)")
     p.add_argument("--interval", choices=list(PERIODS), default="1d", help="bar size (default 1d)")
     args = p.parse_args()
     interval = args.interval
 
     tickers = read_tickers(args.tickers, args.limit)
-    print(f"{len(tickers)} tickers -> {args.out.resolve() / interval}")
+    if args.symbols:
+        wanted = [normalize(s) for s in args.symbols]
+        unknown = [s for s in wanted if s not in tickers]
+        if unknown:
+            sys.exit(f"not in {args.tickers}: {', '.join(unknown)}")
+        tickers = wanted
+    dest = args.out / f"interval={interval}" / "bars.parquet"
+    print(f"{len(tickers)} tickers -> {dest.resolve()}")
 
+    tables: list[pa.Table] = []
     failed: dict[str, str] = {}
     for i, ticker in enumerate(tickers, 1):
-        dest = args.out / interval / f"symbol={ticker}" / "bars.parquet"
-        if args.skip_existing and dest.exists():
-            print(f"[{i}/{len(tickers)}] {ticker}: exists, skipped")
-            continue
         try:
-            table = to_table(ticker, fetch(ticker, interval), pd.Timestamp.now(tz="UTC"), interval)
+            table = to_table(ticker, fetch(ticker, interval, args.period or PERIODS[interval]), pd.Timestamp.now(tz="UTC"), interval)
             if table.num_rows == 0:
                 raise RuntimeError("no completed bars")
-            write_atomic(table, dest)
+            tables.append(table)
             first = pd.Timestamp(table["time_ns"][0].as_py(), unit="ns").date()
             print(f"[{i}/{len(tickers)}] {ticker}: {table.num_rows} bars from {first}")
         except Exception as e:
             failed[ticker] = str(e)
             print(f"[{i}/{len(tickers)}] {ticker}: FAILED ({e})")
         time.sleep(args.delay)
+
+    if tables:  # if nothing downloaded, leave any existing file alone
+        combined = pa.concat_tables(tables).sort_by([("time_ns", "ascending"), ("symbol", "ascending")])
+        write_atomic(combined, dest)
+        print(f"\nwrote {combined.num_rows} rows, {len(tables)} symbols, {dest.stat().st_size:,} bytes")
 
     if failed:
         print(f"\n{len(failed)} failed: {', '.join(failed)}")
